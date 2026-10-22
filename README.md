@@ -83,16 +83,112 @@ Additional frameworks and services will be introduced as their modules are imple
 
 Credentials are provided through environment variables rather than committed to the repository. The `.gitignore` excludes local virtual environments, audio recordings, and downloaded Common Voice audio data.
 
-## Current Repository Structure
+## Project Structure
 
-- `azure_stt_adapter.py`, `deepgram_stt_adapter.py` — STT provider adapters
-- `stt_controller.py`, `stt_orchestrator.py` — STT coordination
-- `evaluations/datasets/` — dataset preparation, manifests, and validation
-- `evaluations/providers/` — provider-specific evaluation runners
-- `evaluations/metrics/` — evaluation metrics and normalization
-- `evaluations/reports/` — evaluation reporting scripts
-- `*_test.py` — implementation and failure-scenario tests
-- `pyproject.toml`, `uv.lock` — Python dependencies
+```text
+src/voiceforge/
+  main.py                 Application entry point
+  voice_pipeline.py       Voice request lifecycle
+  schemas.py              Shared data schemas
+  stt/
+    azure_adapter.py      Azure Speech adapter
+    deepgram_adapter.py   Deepgram adapter
+    controller.py         Provider/session state and recovery
+    failure_coordinator.py
+    interface.py
+    models.py
+    orchestrator.py       Startup, fallback, and shutdown coordination
+    transcript_buffer.py
+tests/                    Existing executable regression and integration scenarios
+learning/experiments/     Standalone audio, async, and queue demonstrations
+evaluations/
+  audio/                  Recording and audio validation tools
+  datasets/               Dataset preparation, manifests, and validation
+  metrics/                Evaluation metrics and normalization
+  providers/              Evaluation-specific provider adapters and runners
+  reports/                Evaluation reporting scripts
+  runner/                 Evaluation orchestration
+pyproject.toml
+uv.lock
+```
+
+The `evaluations/providers/` adapters are intentionally kept separate from
+`src/voiceforge/stt/`: they serve evaluation workflows and are not duplicates
+of the application's streaming adapters.
+
+## Installation and Environment
+
+Requires Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
+From the repository root, install the locked dependencies and the project:
+
+```powershell
+uv sync
+```
+
+Copy no credentials into source control. Create a local `.env` file (ignored by
+Git) with the provider settings needed for the feature you use:
+
+```text
+STT_PROVIDER=azure
+AZURE_SPEECH_KEY=
+AZURE_SPEECH_REGION=
+DEEPGRAM_API_KEY=
+AZURE_OPENAI_API_KEY=
+AZURE_OPENAI_ENDPOINT=
+AZURE_OPENAI_DEPLOYMENT=
+```
+
+`STT_PROVIDER` accepts `azure` or `deepgram`; Azure is the default. Azure Speech
+and Deepgram credentials are needed for their respective live STT providers.
+The LLM and voice response path additionally requires the Azure OpenAI settings.
+Live use of audio input/output requires an available microphone/speaker.
+
+## Running the Application
+
+Run the voice-agent entry point from the repository root:
+
+```powershell
+uv run python -m voiceforge
+```
+
+The installed `voiceforge` command is also available after `uv sync`:
+
+```powershell
+uv run voiceforge
+```
+
+## Tests
+
+The existing regression scenarios are standalone Python scripts (they predate
+a pytest/unittest runner). Run a focused offline scenario with:
+
+```powershell
+uv run python tests\stt_orchestrator_test.py
+```
+
+Scripts such as `adapter_test.py`, `deepgram_file_test.py`,
+`deepgram_streaming_test.py`, `stt_live_*_test.py`, `stt_latency_test.py`,
+`stt_test.py`, and `tts_test.py` exercise live providers, network access, or
+audio devices and require their corresponding local credentials/hardware.
+
+## Running Evaluations
+
+Validate the checked-in STT manifest without calling an external provider:
+
+```powershell
+uv run python -m evaluations.datasets.validate_dataset
+```
+
+Run the provider evaluation pipeline with local audio files and valid Azure
+Speech and Deepgram credentials:
+
+```powershell
+uv run python -m evaluations.runner.automated_evaluation_runner `
+  --dataset evaluations\datasets\stt_evaluation_dataset.json `
+  --output evaluations\reports\stt_evaluation_results.json
+```
+
+Evaluation output JSON files are generated locally and excluded from Git.
 
 ---
 
