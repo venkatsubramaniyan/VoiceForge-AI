@@ -1,0 +1,36 @@
+
+[
+  {
+    "id": "utt_001",
+    "audio_path": "evaluations/audio/utt_001.wav",
+    "reference": "Please track my order AB-1234",
+    "expected_entities": {
+      "order_id": ["AB-1234"]
+    },
+    "accent": "indian_english",
+    "noise": "quiet",
+    "speaking_style": "normal"
+  },
+  {
+    "id": "utt_002",
+    "audio_path": "evaluations/audio/utt_002.wav",
+    "reference": "I want to cancel order AB-5678",
+    "expected_entities": {
+      "order_id": ["AB-5678"]
+    },
+    "accent": "indian_english",
+    "noise": "quiet",
+    "speaking_style": "fast"
+  },
+  {
+    "id": "utt_003",
+    "audio_path": "evaluations/audio/utt_003.wav",
+    "reference": "I want to compare order AB-1234 and AB-5678",
+    "expected_entities": {
+      "order_id": ["AB-1234", "AB-5678"]
+    },
+    "accent": "indian_english",
+    "noise": "background_noise",
+    "speaking_style": "normal"
+  }
+]

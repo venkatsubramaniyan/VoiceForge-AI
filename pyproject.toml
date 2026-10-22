@@ -1,0 +1,17 @@
+[project]
+name = "voiceagent"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "azure-cognitiveservices-speech>=1.52.0",
+    "datacollective>=0.7.0",
+    "deepgram-sdk>=7.14.0",
+    "jiwer>=4.0.0",
+    "numpy>=2.5.4",
+    "openai>=3.35.1",
+    "pydantic>=2.14.1",
+    "python-dotenv>=1.2.4",
+    "sounddevice>=0.5.6",
+]

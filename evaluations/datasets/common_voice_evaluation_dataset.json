@@ -1,0 +1,332 @@
+[
+  {
+    "id": "cv_001",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_23624326.wav",
+    "reference": "The book was listed for five weeks on the \"New York Times Bestseller List\".",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_002",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_26959175.wav",
+    "reference": "Northern Ireland has separate laws governing Sunday opening.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_003",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_22210116.wav",
+    "reference": "four",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_004",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_22326132.wav",
+    "reference": "Mongus complied and was recognized by the Patriarchs of Antioch and Constantinople.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_005",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_18833842.wav",
+    "reference": "After that production was changed to use the Italian built Clark-Hurth axles.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_006",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_17758197.wav",
+    "reference": "Let sleeping dogs lie.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_007",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_21696851.wav",
+    "reference": "For example, see List of Alberta school boards.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_008",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_23682241.wav",
+    "reference": "He studied cinematography at San Diego State University, then moved to Los Angeles.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_009",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_19612941.wav",
+    "reference": "The termite species \"Globitermes sulphureus\" has a similar defensive system.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_010",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_18707120.wav",
+    "reference": "Examples that extend these themes are common in functional analysis.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_011",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_612327.wav",
+    "reference": "Machine gun fire awoke the fugitives and sent them into a frenzy.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_012",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_544182.wav",
+    "reference": "The nurse waddled around the ward.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_013",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_17265476.wav",
+    "reference": "What do you say to that?",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_014",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_17247727.wav",
+    "reference": "What did you think?",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_015",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_24775862.wav",
+    "reference": "Knolles' coat of arms decorates the postern tower of Bodiam Castle, Sussex.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_016",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_19983475.wav",
+    "reference": "This section includes Swainsley tunnel.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_017",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_17727200.wav",
+    "reference": "On the brink of the fourteenth century, nobody had mobile phones.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_018",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_689466.wav",
+    "reference": "Her mixing console had an old-fashioned but still cool vinyl player.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_019",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_17283022.wav",
+    "reference": "By increasing the salinity of the water, we alter its dew point.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_020",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_17281455.wav",
+    "reference": "Without understanding the actual physics, some animals exploit total internal reflection for catching fish.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_021",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_21671784.wav",
+    "reference": "In France, it is also used within the male branch of the Carthusian Order.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_022",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_193311.wav",
+    "reference": "Don't try to move.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_023",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_1009491.wav",
+    "reference": "The three story house was built of stone.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_024",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_26587759.wav",
+    "reference": "The City of Etowah has a council-manager government.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_025",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_18841335.wav",
+    "reference": "Thomas Thomas, the fireman who ran the safety checks of the mine.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_026",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_22220437.wav",
+    "reference": "one",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_027",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_17278300.wav",
+    "reference": "Did you see it?",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_028",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_19612758.wav",
+    "reference": "Mackerell's career was curtailed by heavy drinking.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_029",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_17322337.wav",
+    "reference": "By area, Quebec is the largest province of Canada.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_030",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_496232.wav",
+    "reference": "I told him we could teach her to ignore people who waste her time.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  }
+]

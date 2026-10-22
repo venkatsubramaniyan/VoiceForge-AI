@@ -1,0 +1,13 @@
+[
+  {
+    "id": "cv_001",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_23624326.wav",
+    "reference": "The book was listed for five weeks on the \"New York Times Bestseller List\".",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  }
+]

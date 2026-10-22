@@ -1,0 +1,35 @@
+[
+  {
+    "id": "cv_022",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_193311.wav",
+    "reference": "Don't try to move.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_023",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_1009491.wav",
+    "reference": "The three story house was built of stone.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  },
+  {
+    "id": "cv_024",
+    "audio_path": "data/common_voice/evaluation_subset/common_voice_en_26587759.wav",
+    "reference": "The City of Etowah has a council-manager government.",
+    "expected_entities": {
+      "order_id": []
+    },
+    "accent": "India and South Asia (India, Pakistan, Sri Lanka)",
+    "noise": "unknown",
+    "speaking_style": "unknown"
+  }
+]
