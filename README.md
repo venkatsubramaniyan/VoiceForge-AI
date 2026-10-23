@@ -160,7 +160,14 @@ uv run voiceforge
 ## Tests
 
 The existing regression scenarios are standalone Python scripts (they predate
-a pytest/unittest runner). Run a focused offline scenario with:
+a pytest/unittest runner. The shared endpointing controller has automated
+`unittest` coverage:
+
+```powershell
+uv run python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+Run a focused existing offline scenario with:
 
 ```powershell
 uv run python tests\stt_orchestrator_test.py
@@ -170,6 +177,27 @@ Scripts such as `adapter_test.py`, `deepgram_file_test.py`,
 `deepgram_streaming_test.py`, `stt_live_*_test.py`, `stt_latency_test.py`,
 `stt_test.py`, and `tts_test.py` exercise live providers, network access, or
 audio devices and require their corresponding local credentials/hardware.
+
+## Module 4 Endpointing Experiments
+
+The Silero and simulated endpointing experiments share
+`voiceforge.endpointing.EndpointingController`. Run the simulations with:
+
+```powershell
+uv run python learning\experiments\endpointing_experiment.py
+uv run python learning\experiments\double_talk_experiment.py
+uv run python learning\experiments\noise_experiment.py
+```
+
+Run Silero VAD with a local 16 kHz, mono, 16-bit PCM WAV file:
+
+```powershell
+uv run python learning\experiments\silero_experiment.py speech_test.wav
+```
+
+The double-talk simulation marks concurrent agent playback and microphone
+VAD-positive frames as potential overlap; it does not determine whether those
+frames are customer speech or speaker echo.
 
 ## Running Evaluations
 

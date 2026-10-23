@@ -17,6 +17,7 @@ dependencies = [
     "openai>=3.35.1",
     "pydantic>=2.14.1",
     "python-dotenv>=1.2.4",
+    "silero-vad>=6.2.3",
     "sounddevice>=0.5.6",
 ]
 
