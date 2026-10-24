@@ -159,24 +159,39 @@ uv run voiceforge
 
 ## Tests
 
-The existing regression scenarios are standalone Python scripts (they predate
-a pytest/unittest runner. The shared endpointing controller has automated
-`unittest` coverage:
+Run the automated test suite, including the endpointing and Module 5 tests:
 
 ```powershell
-uv run python -m unittest discover -s tests -p "test_*.py" -v
+uv run pytest
 ```
 
-Run a focused existing offline scenario with:
+Run a focused test module with:
 
 ```powershell
-uv run python tests\stt_orchestrator_test.py
+uv run pytest tests\test_module5_sessions.py
 ```
 
 Scripts such as `adapter_test.py`, `deepgram_file_test.py`,
 `deepgram_streaming_test.py`, `stt_live_*_test.py`, `stt_latency_test.py`,
 `stt_test.py`, and `tts_test.py` exercise live providers, network access, or
 audio devices and require their corresponding local credentials/hardware.
+
+## Module 5 Conversation Experiments
+
+The Module 5 examples remain runnable under `learning\experiments\`. Shared
+streaming adapters, conversation state/history, intent-slot management, and
+session handling are implemented under `src\voiceforge\`.
+
+```powershell
+uv run python learning\experiments\llm_streaming_experiment.py
+uv run python learning\experiments\llm_cancellation_experiment.py
+uv run python learning\experiments\llm_adapter_experiment.py
+uv run python learning\experiments\conversation_history_experiment.py
+uv run python learning\experiments\conversation_state_experiment.py
+uv run python learning\experiments\intent_slot_experiment.py
+uv run python learning\experiments\intent_state_integration_experiment.py
+uv run python learning\experiments\session_isolation_experiment.py
+```
 
 ## Module 4 Endpointing Experiments
 
