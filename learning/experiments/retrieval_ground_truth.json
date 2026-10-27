@@ -1,0 +1,70 @@
+
+{
+  "dataset_version": "1.0",
+  "document_type": "insurance_brochure",
+  "relevance_scale": {
+    "0": "Irrelevant",
+    "1": "Supporting evidence",
+    "2": "Direct evidence"
+  },
+  "test_cases": [
+    {
+      "id": "Q1",
+      "question": "What is the Caesarean delivery limit for 7.5 lakh sum insured?",
+      "evidence": [
+        {
+          "chunk_id": "6a84031a5a202d2f21d543357c2cfec21f9e9a57d85f044247108d636710f45e",
+          "relevance": 2,
+          "reason": "Page 8 contains the Caesarean delivery limit of Rs. 40,000."
+        },
+        {
+          "chunk_id": "651bd925f6f510b5a0c498054a53e8388c2fc451b649bee4c81385c680512315",
+          "relevance": 1,
+          "reason": "Page 7 describes general Caesarean delivery coverage."
+        }
+      ],
+      "required_evidence": [
+        "6a84031a5a202d2f21d543357c2cfec21f9e9a57d85f044247108d636710f45e"
+      ]
+    },
+    {
+      "id": "Q2",
+      "question": "What is the waiting period for delivery and newborn cover?",
+      "evidence": [
+        {
+          "chunk_id": "3cb0f50afa123d636c9f6d4317d7e0be6eafc792382329f22f978df9b9883ecc",
+          "relevance": 2,
+          "reason": "Page 12 explicitly states the 24-month waiting period."
+        },
+        {
+          "chunk_id": "2f392c1d7d0f489f6736329ccdd71612d0d4f0d7d2c3710de0a7a5111a625945",
+          "relevance": 2,
+          "reason": "Page 8 explains the renewed waiting period and eligibility conditions."
+        },
+        {
+          "chunk_id": "651bd925f6f510b5a0c498054a53e8388c2fc451b649bee4c81385c680512315",
+          "relevance": 1,
+          "reason": "Page 7 describes delivery coverage but not the waiting period."
+        }
+      ],
+      "required_evidence": [
+        "3cb0f50afa123d636c9f6d4317d7e0be6eafc792382329f22f978df9b9883ecc",
+        "2f392c1d7d0f489f6736329ccdd71612d0d4f0d7d2c3710de0a7a5111a625945"
+      ]
+    },
+    {
+      "id": "Q3",
+      "question": "What are the key exclusions of this policy?",
+      "evidence": [
+        {
+          "chunk_id": "34643cb696c408c82482cfbef735eddfb92080a2ba2a9034f7402768f2ca3df4",
+          "relevance": 2,
+          "reason": "Page 13 contains the key exclusions list."
+        }
+      ],
+      "required_evidence": [
+        "34643cb696c408c82482cfbef735eddfb92080a2ba2a9034f7402768f2ca3df4"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+
+{
+  "dataset_version": "1.0",
+  "description": "Human-reviewed RAG evaluation cases",
+  "test_cases": [
+    {
+      "id": "RAG-001",
+      "category": "factual",
+      "question": "What is the Caesarean delivery limit for 7.5 lakh sum insured?",
+      "reference_answer": "The Caesarean delivery limit is Rs. 40,000.",
+      "expected_behavior": "answer",
+      "source": {
+        "document_id": "insurance-policy-documents/star-first-comprehensive-policy.pdf",
+        "blob_version_id": "2026-10-25T14:46:59.0227756Z",
+        "pages": [8]
+      },
+      "review_status": "reviewed"
+    },
+    {
+      "id": "RAG-002",
+      "category": "multi_evidence",
+      "question": "What are the Caesarean delivery benefits and eligibility conditions?",
+      "reference_answer": "Caesarean delivery is covered subject to sum-insured-specific limits and a maximum of two deliveries. Both self and spouse must have continuous coverage for 24 months, their policies must be in force, and a fresh 24-month waiting period applies following a delivery claim. Pre- and post-hospitalization benefits and hospital cash are not applicable under this section.",
+      "expected_behavior": "answer",
+      "source": {
+        "document_id": "insurance-policy-documents/star-first-comprehensive-policy.pdf",
+        "blob_version_id": "2026-10-25T14:46:59.0227756Z",
+        "pages": [7, 8]
+      },
+      "review_status": "reviewed"
+    },
+    {
+      "id": "RAG-003",
+      "category": "out_of_scope",
+      "question": "What is the vehicle insurance premium for a Toyota Corolla?",
+      "reference_answer": null,
+      "expected_behavior": "abstain",
+      "source": null,
+      "review_status": "reviewed"
+    }
+  ]
+}

@@ -9,6 +9,11 @@ wheels/
 # Virtual environments
 .venv/
 venv/
+env/
+ENV/
+.conda/
+.tox/
+.nox/
 
 # Secrets and local configuration
 .env
@@ -16,6 +21,19 @@ venv/
 !.env.example
 *.pem
 *.key
+*.pfx
+*.p12
+*.jks
+*.keystore
+.azure/
+.aws/
+.ssh/
+.secrets/
+.credentials/
+secrets/
+credentials/
+credentials.json
+*service-account*.json
 
 # Audio recordings
 *.wav
@@ -25,10 +43,30 @@ venv/
 # Downloaded datasets
 /data/common_voice/
 
+# Local source documents and extracted document artifacts
+/learning/data/insurance-policies/
+
 # Generated evaluation results
 evaluations/reports/*.json
 
 # Local tooling
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.hypothesis/
 .coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Temporary files and logs
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*.orig
+*.rej
+.DS_Store
+Thumbs.db
