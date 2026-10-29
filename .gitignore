@@ -45,6 +45,8 @@ credentials.json
 
 # Local source documents and extracted document artifacts
 /learning/data/insurance-policies/
+/learning/data/qdrant_memory/
+/learning/data/mem0_history.db*
 
 # Generated evaluation results
 evaluations/reports/*.json

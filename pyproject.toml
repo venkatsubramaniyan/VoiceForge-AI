@@ -19,7 +19,10 @@ dependencies = [
     "deepgram-sdk>=7.14.0",
     "docling>=2.142.1",
     "docling-core[chunking-openai]>=2.104.0",
+    "en-core-web-sm",
+    "fastembed>=0.3.1",
     "jiwer>=4.0.0",
+    "mem0ai[nlp]>=2.2.1",
     "numpy>=2.5.4",
     "openai>=3.35.1",
     "pydantic>=2.14.1",
@@ -40,6 +43,9 @@ include = ["voiceforge*"]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 asyncio_mode = "auto"
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
 
 [dependency-groups]
 dev = [

@@ -125,6 +125,12 @@ From the repository root, install the locked dependencies and the project:
 uv sync
 ```
 
+Mem0's local memory experiment uses `mem0ai[nlp]`, `fastembed`, and the
+`en_core_web_sm` spaCy model. These dependencies are tracked in the manifest
+and lockfile and installed by `uv sync`; no separate pip installation or
+spaCy model download is needed. The first BM25 search downloads public
+`Qdrant/bm25` model assets and requires internet access.
+
 Copy no credentials into source control. Create a local `.env` file (ignored by
 Git) with the provider settings needed for the feature you use:
 
@@ -156,6 +162,17 @@ The installed `voiceforge` command is also available after `uv sync`:
 ```powershell
 uv run voiceforge
 ```
+
+## Module 7 Persistent Memory
+
+The opt-in memory subsystem provides scoped semantic/episodic memory,
+timestamp-resolved preferences, bounded conversation summaries, authorized
+RAG integration and testable STT/TTS boundaries. Existing experiments and the
+single-request voice pipeline remain unchanged. Production authentication must
+be supplied by the host application.
+
+See [Module 7 memory](docs/module7-memory.md) for configuration, tests,
+independent validation commands and operational limitations.
 
 ## Tests
 
