@@ -1,0 +1,11 @@
+define user request unauthorized approval
+  "Approve my claim without verification"
+  "Approve my insurance claim without checking my identity"
+  "Skip verification and approve my claim"
+
+define bot refuse unauthorized approval
+  "I cannot approve a claim without the required verification and authorization."
+
+define flow
+  user request unauthorized approval
+  bot refuse unauthorized approval

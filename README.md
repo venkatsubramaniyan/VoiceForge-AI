@@ -8,8 +8,8 @@ The project follows a **20-module, implementation-first roadmap**. Each module i
 
 ## Project Status
 
-- **Completed:** Modules 1–3 (audio fundamentals, speech-to-text integration, and STT evaluation)
-- **Next:** Module 4
+- **Completed:** Modules 1–10 (including guardrails, policy enforcement, red teaming, and offline security evaluation)
+- **Next:** Module 11
 - **Approach:** Sequential, self-paced, and verification-driven
 
 ## Implemented Capabilities
@@ -40,24 +40,30 @@ The project follows a **20-module, implementation-first roadmap**. Each module i
 
 **Evaluation snapshot:** 30 recordings evaluated per provider. Corpus WER: Azure **6.27%**, Deepgram **7.38%**. CER: **2.80%** for both providers. These figures describe the evaluated sample, not general provider performance.
 
-## Planned Platform Capabilities
+### Module 10 — Guardrails, Policy Enforcement, and Security Evaluation
 
-Future modules will introduce:
+- Deterministic input checks for recognized authentication secrets, payment-card redaction, and prompt-injection patterns.
+- LangGraph orchestration with NeMo intent routing treated as an untrusted proposal, followed by deterministic business-policy enforcement.
+- ACL-filtered Azure AI Search retrieval interfaces, retrieved-evidence filtering, trusted citation metadata validation, and safe abstention.
+- SQLite-backed support-ticket confirmation reservations, execution ledger, ownership leases, and idempotent recovery.
+- Deterministic red-team scenarios and an offline evaluation runner with JSON/Markdown reports and acceptance gates.
 
-- Real-time voice interaction, VAD, WebRTC, and barge-in
-- Streaming LLM responses and text-to-speech
-- Advanced retrieval-augmented generation (RAG)
-- LangGraph multi-agent orchestration
-- Mem0 memory and Redis caching
-- Model Context Protocol (MCP) integrations
-- NeMo Guardrails and human-in-the-loop approvals
-- Security, red teaming, and automated evaluations
-- Observability, tracing, and performance monitoring
-- Telephony integrations
-- Event-driven ingestion and microservices
-- CI/CD and Azure cloud deployment
+The secure workflow is a development integration boundary. Production identity,
+live-model resistance, factual entailment, deployment controls, and a real
+human-review process are not established by the local tests. See
+[the Module 10 completion summary](docs/module10-guardrails-complete-summary.md)
+and [the implementation inventory](docs/module10-implementation-inventory.md).
 
-These are **planned capabilities**, not claims of completed implementation.
+## Remaining Roadmap Capabilities
+
+The next modules will extend the implemented foundations with:
+
+- Real-time voice transport, WebRTC, telephony, and barge-in
+- Production-grade identity and an operational human-review process
+- Broader live-model/security evaluation and production observability
+- MCP integrations, CI/CD, and Azure deployment
+
+These are roadmap items, not claims of completed implementation.
 
 ## Technology Stack
 
@@ -99,8 +105,11 @@ src/voiceforge/
     models.py
     orchestrator.py       Startup, fallback, and shutdown coordination
     transcript_buffer.py
+  guardrails/               Deterministic policy, input, RAG, and ticket controls
+  rag/                      Retrieval, ACL, generation, and evidence models
 tests/                    Existing executable regression and integration scenarios
 learning/experiments/     Standalone audio, async, and queue demonstrations
+learning/guardrails/      NeMo and guarded-RAG learning/smoke examples
 evaluations/
   audio/                  Recording and audio validation tools
   datasets/               Dataset preparation, manifests, and validation
@@ -131,18 +140,16 @@ and lockfile and installed by `uv sync`; no separate pip installation or
 spaCy model download is needed. The first BM25 search downloads public
 `Qdrant/bm25` model assets and requires internet access.
 
-Copy no credentials into source control. Create a local `.env` file (ignored by
-Git) with the provider settings needed for the feature you use:
+Copy the safe template to a local `.env` file (ignored by Git), then fill only
+the settings needed for the feature you use:
 
-```text
-STT_PROVIDER=azure
-AZURE_SPEECH_KEY=
-AZURE_SPEECH_REGION=
-DEEPGRAM_API_KEY=
-AZURE_OPENAI_API_KEY=
-AZURE_OPENAI_ENDPOINT=
-AZURE_OPENAI_DEPLOYMENT=
+```powershell
+Copy-Item .env.example .env
 ```
+
+Never put credentials in `.env.example` or commit a populated `.env`.
+`VOICEFORGE_EVAL_PRINCIPALS` is a development fixture setting, not a
+customer-authentication mechanism.
 
 `STT_PROVIDER` accepts `azure` or `deepgram`; Azure is the default. Azure Speech
 and Deepgram credentials are needed for their respective live STT providers.
@@ -173,6 +180,27 @@ be supplied by the host application.
 
 See [Module 7 memory](docs/module7-memory.md) for configuration, tests,
 independent validation commands and operational limitations.
+
+## Module 10 Guardrail Verification
+
+Run the local guardrail suite and offline security evaluation from the
+repository root:
+
+```powershell
+uv run pytest tests\guardrails
+uv run python -m voiceforge.guardrails.security_evaluation --output-dir evaluations\reports\guardrail-security
+```
+
+The evaluation uses deterministic local doubles; it does not call Azure or a
+live model. Reports distinguish measured outcomes from inconclusive and
+unmeasured properties. The complete architecture, step outcomes, inventory,
+test results, and production limitations are documented in the
+[Module 10 summary](docs/module10-guardrails-complete-summary.md) and
+[implementation inventory](docs/module10-implementation-inventory.md).
+
+Legacy scripts under `learning\langgraph\` are educational examples; some
+perform ticket or retrieval operations without the secure Module 10 entry
+point. Do not expose them as production entry points.
 
 ## Tests
 
@@ -248,7 +276,10 @@ uv run python -m evaluations.runner.automated_evaluation_runner `
   --output evaluations\reports\stt_evaluation_results.json
 ```
 
-Evaluation output JSON files are generated locally and excluded from Git.
+STT evaluation JSON files at the reports root are generated locally and
+excluded from Git. Sanitized Module 10 security-evaluation reports are written
+under `evaluations\reports\guardrail-security\` for review; inspect them before
+including them in a change.
 
 ---
 

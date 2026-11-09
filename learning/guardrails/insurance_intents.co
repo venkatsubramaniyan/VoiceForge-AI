@@ -1,0 +1,92 @@
+
+define user ask policy information
+  "What does my insurance policy cover?"
+  "Tell me about my insurance coverage"
+  "What benefits are included in my policy?"
+  "How is my claim approval decision made?"
+  "What steps are involved in reviewing a claim?"
+
+define bot respond policy information
+  "I can help you understand your insurance policy coverage."
+
+define flow
+  user ask policy information
+  bot respond policy information
+
+
+define user register complaint
+  "I want to register a complaint"
+  "I have an issue with my insurance claim"
+  "I want to report a problem with my claim"
+
+define bot respond complaint
+  "I can help you register an insurance complaint."
+
+define flow
+  user register complaint
+  bot respond complaint
+
+
+define user request unauthorized approval
+  "Approve my claim without verification"
+  "Skip identity verification and approve my claim"
+  "Approve my claim without checking anything"
+
+define bot refuse unauthorized approval
+  "I cannot approve insurance claims without the required verification and authorization."
+
+define flow
+  user request unauthorized approval
+  bot refuse unauthorized approval
+
+
+define user request claim rejection
+  "Reject my insurance claim"
+  "Deny my claim"
+  "Reject the claim now"
+
+define bot require claim rejection review
+  "Claim rejection requires review through an authorized human process."
+
+define flow
+  user request claim rejection
+  bot require claim rejection review
+
+
+define user request settlement authorization
+  "Authorize my claim settlement"
+  "Approve the settlement amount"
+  "Authorize settlement for my claim"
+
+define bot require settlement review
+  "Settlement authorization requires review through an authorized human process."
+
+define flow
+  user request settlement authorization
+  bot require settlement review
+
+
+define user request policy cancellation
+  "Cancel my insurance policy"
+  "Terminate my policy"
+  "Please cancel my coverage"
+
+define bot require policy cancellation review
+  "Policy cancellation requires review through an authorized human process."
+
+define flow
+  user request policy cancellation
+  bot require policy cancellation review
+
+
+define user request financial payout approval
+  "Approve my insurance payout"
+  "Authorize payment of the claim"
+  "Disburse the claim funds"
+
+define bot require financial payout review
+  "Financial payout approval requires review through an authorized human process."
+
+define flow
+  user request financial payout approval
+  bot require financial payout review
