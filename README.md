@@ -3,7 +3,8 @@
 VoiceForge AI is a Python engineering project for building and evaluating a
 voice-support assistant. It brings together streaming speech recognition,
 voice-turn handling, retrieval over insurance documents, conversational
-experiments, and a separately exercised guarded action workflow.
+experiments, incremental text-to-speech playback, and a separately exercised
+guarded action workflow.
 
 The repository is organized as an implementation-first roadmap. It contains
 working application components, learning experiments, and opt-in integrations;
@@ -12,7 +13,12 @@ it is not a deployed or production-ready customer service platform.
 ## Roadmap status
 
 - **Completed:** Modules 1–10.
-- **Next:** Module 11.
+- **Module 11:** Azure-primary implementation and minimum evaluation completed
+  with documented limitations: Azure live benchmarking and submitted listening
+  ratings exist; transcription-derived intelligibility is **NOT VERIFIED**.
+  Second-provider live/cost comparison is **DEFERRED**. This scoped milestone
+  does not mean full original-roadmap acceptance.
+- **Next:** Module 12.
 - **Roadmap:** A 20-module engineering roadmap; later capabilities remain
   planned work, not completed features.
 
@@ -20,8 +26,9 @@ it is not a deployed or production-ready customer service platform.
 
 The diagram distinguishes the default voice entry point from the document
 ingestion path, optional memory/cache components, and the separate Module 10
-guarded workflow. These components are not all wired together as one deployed
-application.
+guarded workflow. Module 11 streaming is opt-in; legacy complete-response Azure
+speech remains the default. These components are not all wired together as one
+deployed application.
 
 ```mermaid
 flowchart LR
@@ -29,7 +36,25 @@ flowchart LR
     Audio["Microphone audio"] --> STT["Azure Speech or Deepgram adapters"]
     STT --> Buffer["Transcript buffer and provider recovery"]
     Buffer --> LLM["Azure OpenAI response"]
-    LLM --> TTS["Azure Speech text-to-speech"]
+    LLM --> TTS["Default: complete answer then legacy Azure Speech"]
+    TTS --> Speaker["Speaker"]
+  end
+
+  subgraph Streaming["Module 11 opt-in streaming output"]
+    Buffer -.->|incremental flag enabled| Deltas["Azure OpenAI Responses text deltas"]
+    Deltas --> Segment["Bounded text segmentation"]
+    Segment --> Streamer["Response streamer / normalization / pronunciation"]
+    LLM -.->|streaming output, incremental flag disabled| Streamer
+    Streamer --> Protocol["TTSProvider.stream"]
+    Protocol --> AzureTTS["Azure Speech adapter - default provider"]
+    Protocol --> OpenAITTS["OpenAI-compatible adapter - live unverified"]
+    AzureTTS --> PCM["Bounded PCM queue"]
+    OpenAITTS --> PCM
+    PCM --> Player["Response player / bounded PCM buffer"]
+    Player --> Speaker
+    Cancel["External interruption / latest request wins"] -.-> Deltas
+    Cancel -.-> Streamer
+    Cancel -.-> Player
   end
 
   subgraph Ingestion["Document ingestion and retrieval"]
@@ -64,7 +89,10 @@ The default voice path uses a single-request response flow. The Module 7 memory
 runtime and Module 8 Redis cache wrapper are opt-in components; the cache is
 not wired into the default voice or memory runtime. Module 10 provides a
 separate guarded workflow factory rather than silently replacing the default
-voice entry point.
+voice entry point. In streaming mode, one response-level playback session owns
+all segments; cancellation propagates through text generation, synthesis and
+playback. This is not microphone barge-in, and unvalidated guarded/RAG drafts
+are not streamed into this direct-LLM path.
 
 ## Modules 1–10 — completed implementation
 
@@ -223,21 +251,78 @@ See the [Module 10 completion summary](docs/module10-guardrails-complete-summary
 [offline evaluation](docs/module10-step12-security-evaluation.md), and
 [implementation inventory](docs/module10-implementation-inventory.md).
 
+## Module 11 — Azure-primary TTS and minimum evaluation
+
+- Defines `TTSProvider.stream(text)` and immutable, frame-validated PCM
+  `AudioChunk` values. Azure and OpenAI-compatible adapters share the contract;
+  Azure remains the operational primary, not an automatic failover pair.
+- Supports complete-response audio streaming and opt-in real Responses text
+  deltas through a bounded segmenter, sequential synthesis, bounded PCM queues
+  and one speaker-playback lifecycle.
+- Adds configurable normalization for amounts/dates/IDs, pronunciation fixtures,
+  safely escaped Azure SSML, optional real word boundaries and segment alignment.
+  Voice/locale limits remain explicit; code-switch quality is not universally
+  established.
+- Preserves external interruption, latest-request-wins, stale-audio suppression,
+  backpressure, provider deadlines and owned stream/client/device cleanup.
+- Provides a versioned synthetic benchmark and local listening/scoring workflow.
+  Generated recordings, transcripts and run artifacts stay local and ignored.
+
+**Validation:** the latest full offline regression was **733 passed, 7 skipped,
+5 paid tests deselected**. Earlier evidence includes **731/7/5**, **80 focused
+passed** after the playback fix, and **81 focused passed** after transcription
+verification.
+
+Verified Azure live results (`en-IN-PrabhatNeural`, 24 kHz mono int16, incremental
+fixed-script replay, one repetition per sample):
+
+| Sample | TTFA (s) | RTF | Audio duration (s) |
+| --- | ---: | ---: | ---: |
+| Conversation | 0.760 | 0.392 | 8.863 |
+| Currency/amounts | 0.612 | 0.485 | 14.025 |
+| Names/acronyms | 0.654 | 0.436 | 9.825 |
+
+TTFA is first delivered provider PCM, not first network byte; RTF is synthesis
+wall time divided by audio duration. All three completed with matching WAV
+hashes/byte counts, frame-aligned PCM, zero clipped samples and closed devices.
+Zero application-counted underruns were recorded, but one device-status callback
+per run prevents a blanket glitch-free claim. Device start is **not acoustic
+onset**. One run per script is not a repeated latency distribution.
+
+Earlier incremental live playback recorded first LLM text around 5.28 s, device
+start around 6.60 s and client LLM completion around 7.82 s. This supports early
+speech before client stream consumption completed, not proof that the remote
+model was still generating.
+
+**Listening limitations:** one listener rated three samples 5/5 across all six
+subjective dimensions. This is descriptive feedback, not population MOS.
+WER/CER are 1.0 because every entered transcript was `"10"`, not the heard words;
+transcription-derived intelligibility is **NOT VERIFIED**. Genuine transcription
+correction can reuse existing WAVs without paid synthesis. Second-provider live
+comparison, paired selection and provider cost comparison are **DEFERRED /
+NOT VERIFIED**. Neither production readiness nor full original-roadmap acceptance
+is claimed.
+
+See the [beginner-friendly detailed summary](docs/module11-detailed-summary.md)
+and [closure report, evidence and correction workflow](docs/module11-closure.md).
+The narrower Azure-primary milestone is recorded here; the closure report retains
+the outstanding transcription acceptance gate.
+
 ## Technology stack
 
 | Area | Technologies used |
 | --- | --- |
 | Language and package management | Python 3.12+, `uv` |
 | Tests and data validation | `pytest`, Pydantic |
-| Speech input/output | Azure AI Speech SDK, Deepgram SDK, Silero VAD |
-| Model APIs | Azure OpenAI-compatible API via `openai` |
+| Speech input/output | Azure AI Speech SDK, Deepgram SDK, Silero VAD; `sounddevice` PCM playback |
+| Model and speech APIs | Azure OpenAI Responses and OpenAI-compatible Speech via `openai` |
 | Document processing and search | Docling, Azure Blob Storage, Azure AI Search |
 | Cloud messaging and credentials | Azure Service Bus, Azure Identity |
 | Workflows and checkpoints | LangGraph, SQLite checkpointer |
 | Policy and action guardrails | NeMo Guardrails, deterministic Python policy checks |
 | Memory and embeddings | Mem0, local Qdrant, FastEmbed |
 | Optional retrieval cache | Redis |
-| Speech evaluation | Common Voice dataset tooling, `jiwer` WER/CER metrics |
+| Speech evaluation | Common Voice STT tooling, `jiwer`; synthetic TTS benchmark, local edit-distance WER/CER and MOS-style rubric |
 
 These technologies are used in different modules and experiments; the table
 does not imply that every subsystem runs in the default application process.
@@ -267,6 +352,7 @@ does not imply that every subsystem runs in the default application process.
 src/voiceforge/
   voice_pipeline.py       Default voice application path
   stt/                    Streaming STT adapters and orchestration
+  tts/                    Providers, segmentation, normalization, PCM playback
   endpointing.py          Voice turn endpointing
   conversation.py         Conversation state and intent/slot helpers
   sessions.py             Session and streaming response handling
@@ -283,8 +369,11 @@ learning/
   redis/                   Redis cache experiments
 evaluations/
   audio/ datasets/ metrics/ providers/ reports/ runner/
+  tts/                    Synthetic TTS benchmark and listening workflow
+    runs/                 Local generated/private evidence (ignored)
 tests/                    Unit, integration and regression tests
-docs/                     Module 7–8 and Module 10 technical notes
+  tts/                    Offline TTS suites and explicitly gated live tests
+docs/                     Module 7–8, 10–11 technical notes and evidence
 pyproject.toml
 uv.lock
 .env.example
@@ -305,6 +394,27 @@ file contains blank placeholders; never put credentials in it or commit a
 populated `.env`. The default voice path uses `STT_PROVIDER` (`azure` or
 `deepgram`), the corresponding speech credentials, and the Azure OpenAI
 settings. Live speech input/output also requires suitable audio hardware.
+
+Module 11 settings belong in repository-root `.env`:
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `VOICEFORGE_TTS_OUTPUT_MODE` | `legacy` | `streaming` enables the PCM output pipeline |
+| `VOICEFORGE_LLM_TEXT_STREAMING` | `0` | `1` enables direct incremental LLM text only with streaming output |
+| `VOICEFORGE_TTS_PROVIDER` | `azure` | Streaming provider: `azure` or `openai` |
+| `VOICEFORGE_TTS_NORMALIZATION` | `0` | Explicit opt-in speech preprocessing |
+| `VOICEFORGE_RUN_TTS_BENCHMARK_LIVE` | `0` | Paid benchmark consent; also requires CLI `--live` |
+| `VOICEFORGE_TTS_BENCHMARK_PLAYBACK` | `0` | Live benchmark speaker consent |
+| `VOICEFORGE_TTS_BENCHMARK_LLM` | `0` | Optional extra paid LLM benchmark source |
+
+With streaming output and incremental text disabled, the LLM still finishes
+before TTS starts. Azure streaming defaults to raw 24 kHz mono int16. The
+OpenAI-compatible TTS adapter needs separate authorized Speech endpoint/model
+access; Azure LLM credentials do not provide it. See
+[`.env.example`](.env.example) and the [Module 11 configuration guide](docs/module11-detailed-summary.md#13-configuration-and-safe-operation)
+for voice, locale/date order, pronunciation, SSML, timeout and queue settings.
+New components read root `.env` directly; existing output-mode/LLM environment
+readers can still be affected by pre-existing shell variables.
 
 Other modules may require feature-specific variables not present in the base
 template. Consult the corresponding module documentation before running live
@@ -351,13 +461,33 @@ corresponding local configuration.
 
 ## Automated testing and evaluation
 
-Run all tests or a focused suite:
+Run all tests or a focused suite (live tests remain opt-in):
 
 ```powershell
 uv run pytest
 uv run pytest tests\guardrails
 uv run pytest tests\test_module5_sessions.py
 ```
+
+For an explicitly offline regression, excluding paid TTS test markers, or a
+focused Module 11 evaluation check:
+
+```powershell
+uv run pytest -q -m "not azure_live and not tts_live"
+uv run pytest tests\tts\test_listening_evaluation.py tests\tts\test_tts_benchmark.py -q
+```
+
+Inspect the TTS benchmark/listening commands without contacting a provider:
+
+```powershell
+uv run python -m evaluations.tts.benchmark --help
+uv run python -m evaluations.tts.listening --help
+```
+
+The benchmark defaults to fake providers/devices when `--live` is omitted.
+The [Module 11 closure guide](docs/module11-closure.md) contains opt-in live
+benchmark instructions and local scoring/transcription-correction commands.
+Do not rerun paid synthesis just to correct a listening entry.
 
 Validate the checked-in STT dataset manifest without contacting a provider:
 
@@ -423,7 +553,10 @@ See the [Module 10 completion summary](docs/module10-guardrails-complete-summary
 
 Modules 1–10 provide the implemented voice, evaluation, endpointing,
 conversation, ingestion/RAG, memory, caching, workflow, and guardrail
-foundations described above. Module 11 is next. Real-time transport and
+foundations described above. Module 11 adds Azure-primary streaming TTS and
+minimum live/listening evaluation with the limitations recorded above;
+transcription-derived intelligibility and full original-roadmap acceptance
+remain unverified. **Module 12 is next.** Real-time transport and
 telephony, production identity and human-review operations, broader live-model
 evaluation, observability, MCP integrations, and deployment automation remain
 future engineering work; no completion claim is made for those capabilities.
@@ -440,6 +573,8 @@ The repository contains standalone design and validation documents for:
 - [Module 10 — Offline security evaluation](docs/module10-step12-security-evaluation.md)
 - [Module 10 — Completion summary](docs/module10-guardrails-complete-summary.md)
 - [Module 10 — Implementation inventory](docs/module10-implementation-inventory.md)
+- [Module 11 — Detailed TTS summary](docs/module11-detailed-summary.md)
+- [Module 11 — Closure evidence and outstanding acceptance](docs/module11-closure.md)
 
 Modules 1–6 and 9 are represented by their source, tests, and learning
 experiments linked in this README; the repository does not contain a separate
