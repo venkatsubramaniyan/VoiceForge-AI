@@ -50,6 +50,7 @@ credentials.json
 
 # Generated evaluation results
 evaluations/reports/*.json
+/evaluations/tts/runs/
 
 # Local tooling
 .pytest_cache/

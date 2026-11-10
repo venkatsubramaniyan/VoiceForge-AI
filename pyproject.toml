@@ -46,8 +46,13 @@ include = ["voiceforge*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 python_files = ["test_*.py"]
 asyncio_mode = "auto"
+markers = [
+    "azure_live: explicitly opt-in test requiring configured Azure services",
+    "tts_live: explicitly root-dotenv gated paid speech-provider tests",
+]
 
 [tool.uv.sources]
 en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }

@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "corpus_version": "module11-tts-v1",
+  "synthetic_only": true,
+  "normalization": {
+    "locale": "en-IN",
+    "date_order": "DMY",
+    "pronunciation_file": "tests\\tts\\fixtures\\pronunciations.json",
+    "segment_target_chars": 160,
+    "max_buffer_chars": 512
+  },
+  "samples": [
+    {
+      "id": "greeting",
+      "text": "Hello! Welcome to VoiceForge support.",
+      "expected_normalized_text": "Hello! Welcome to VoiceForge support.",
+      "locale": "en-IN",
+      "pronunciation_targets": ["VoiceForge"],
+      "provider_support": {"azure": "Configured en-IN voice; listening unverified", "openai": "Configured voice; listening unverified"},
+      "scoring_notes": "Short greeting: warmth, intelligibility and natural sentence endings."
+    },
+    {
+      "id": "conversation",
+      "text": "I can explain the next steps. Please keep your documents ready, and tell me which part needs clarification.",
+      "expected_normalized_text": "I can explain the next steps. Please keep your documents ready, and tell me which part needs clarification.",
+      "locale": "en-IN",
+      "pronunciation_targets": ["clarification", "documents"],
+      "provider_support": {"azure": "English text supported by configured voice", "openai": "English text; verify selected model and voice"},
+      "scoring_notes": "Listen for reassurance without mechanical pauses; do not score service promises."
+    },
+    {
+      "id": "insurance",
+      "text": "A deductible is the amount you may pay before eligible benefits apply. Cashless treatment depends on policy terms and preauthorization. Please review exclusions and the waiting period.",
+      "expected_normalized_text": "A deductible is the amount you may pay before eligible benefits apply. cashless treatment depends on policy terms and preauthorization. Please review exclusions and the waiting period.",
+      "locale": "en-IN",
+      "pronunciation_targets": ["deductible", "cashless", "preauthorization", "exclusions"],
+      "provider_support": {"azure": "English; pronunciation dictionary fallback", "openai": "English; pronunciation dictionary fallback"},
+      "scoring_notes": "Synthetic explanatory script, not insurance advice. Annotate missing syllables in terminology."
+    },
+    {
+      "id": "amounts",
+      "text": "Pay ₹1,250.50 or USD 20.25. The rate is 12.50% and the decimal is 3.14.",
+      "expected_normalized_text": "Pay one thousand two hundred fifty rupees and fifty paise or twenty dollars and twenty five cents. The rate is twelve point five zero percent and the decimal is three point one four.",
+      "locale": "en-IN",
+      "pronunciation_targets": ["rupees", "paise", "decimal digits"],
+      "provider_support": {"azure": "Portable normalized English", "openai": "Portable normalized English"},
+      "scoring_notes": "Transcribe every amount and fractional digit; monetary meaning must remain exact."
+    },
+    {
+      "id": "dates-times",
+      "text": "Your appointment is 07/03/2026 at 09:05 AM. The ISO date is 2026-03-07.",
+      "expected_normalized_text": "Your appointment is seven March two thousand twenty six at nine oh five A M. The ISO date is seven March two thousand twenty six.",
+      "locale": "en-IN",
+      "pronunciation_targets": ["seven March", "nine oh five A M"],
+      "provider_support": {"azure": "Explicit DMY preprocessing", "openai": "Explicit DMY preprocessing"},
+      "scoring_notes": "DMY is fixed, not inferred. ISO is spelled as written unless dictionary overrides it."
+    },
+    {
+      "id": "identifiers",
+      "text": "policy number AB-00123. ticket ID ZX-0002. account ID 00012. phone +91 09876 54321. code AB01.",
+      "expected_normalized_text": "policy number A B dash zero zero one two three. ticket ID Z X dash zero zero zero two. account ID zero zero zero one two. phone plus nine one zero nine eight seven six five four three two one. code A B zero one.",
+      "locale": "en-IN",
+      "pronunciation_targets": ["leading zeros", "A B", "Z X", "plus nine one"],
+      "provider_support": {"azure": "Identifier-safe preprocessing", "openai": "Identifier-safe preprocessing"},
+      "scoring_notes": "Synthetic identifiers only. Annotate omitted, merged or duplicated zeros and letters."
+    },
+    {
+      "id": "names-acronyms",
+      "text": "Dr. Srinivasan and Venkatsubramaniyan discussed LIC, IRDAI, TPA and the FAQ.",
+      "expected_normalized_text": "Doctor Shree nee vaa sun and Ven kat soo bra mun i yan discussed L I C, I R D A I, T P A and the F A Q.",
+      "locale": "en-IN",
+      "pronunciation_targets": ["Srinivasan", "Venkatsubramaniyan", "IRDAI", "TPA"],
+      "provider_support": {"azure": "Spoken fallback; SSML capability separate", "openai": "Spoken fallback only, no phoneme parity claimed"},
+      "scoring_notes": "Fixtures are proposed pronunciations, not established native-speaker truth. Record listener language competence."
+    },
+    {
+      "id": "code-switch",
+      "text": "Namaste! Vanakkam! नमस्ते வணக்கம். I can explain the policy in English.",
+      "expected_normalized_text": "na mas tay! va nak kam! नमस्ते வணக்கம். I can explain the policy in English.",
+      "locale": "en-IN+hi-IN+ta-IN",
+      "pronunciation_targets": ["Namaste", "Vanakkam", "नमस्ते", "வணக்கம்"],
+      "provider_support": {"azure": "Configured English voice may not support all scripts; evaluation required", "openai": "Language quality and voice consistency unverified"},
+      "scoring_notes": "Require Hindi/Tamil competence for pronunciation ratings. Preservation is not proof of correct speech."
+    },
+    {
+      "id": "long-answer",
+      "text": "Thank you for explaining the issue. First, keep a copy of the receipt and the policy schedule. Next, check whether the treatment date falls within the coverage period. You can compare the required documents with the checklist provided by your insurer. If something is missing, ask support which document is needed and why. Please do not share passwords or payment credentials. A representative can explain the next step after reviewing the relevant information, but this demonstration cannot access an account or confirm a claim outcome. We can repeat any part slowly, and we can pause whenever you need more time.",
+      "expected_normalized_text": "Thank you for explaining the issue. First, keep a copy of the receipt and the policy schedule. Next, check whether the treatment date falls within the coverage period. You can compare the required documents with the checklist provided by your insurer. If something is missing, ask support which document is needed and why. Please do not share passwords or payment credentials. A representative can explain the next step after reviewing the relevant information, but this demonstration cannot access an account or confirm a claim outcome. We can repeat any part slowly, and we can pause whenever you need more time.",
+      "locale": "en-IN",
+      "pronunciation_targets": ["coverage period", "credentials", "claim outcome"],
+      "provider_support": {"azure": "Multiple sequential requests in incremental mode", "openai": "Multiple sequential requests in incremental mode; complete input below provider limit"},
+      "scoring_notes": "Assess voice consistency, sentence continuity, pauses and final drain over a longer answer."
+    },
+    {
+      "id": "punctuation",
+      "text": "Yes. No! Really? Please wait; after checking the document, we can continue, without rushing through the explanation or losing the end of a long sentence. Unknown symbols: @ #.",
+      "expected_normalized_text": "Yes. No! Really? Please wait; after checking the document, we can continue, without rushing through the explanation or losing the end of a long sentence. Unknown symbols: @ #.",
+      "locale": "en-IN",
+      "pronunciation_targets": ["short sentences", "semicolon pause"],
+      "provider_support": {"azure": "Unknown symbols may be skipped acoustically", "openai": "Unknown symbols may be skipped acoustically"},
+      "scoring_notes": "Distinguish intentional punctuation pauses from missing speech and unnatural segmentation."
+    },
+    {
+      "id": "empty",
+      "text": "   ",
+      "expected_normalized_text": "   ",
+      "locale": "en-IN",
+      "pronunciation_targets": [],
+      "provider_support": {"azure": "Player no-op, no provider call", "openai": "Player no-op, no provider call"},
+      "scoring_notes": "No WAV/listening rating expected. Prove no cloud request and no device open."
+    },
+    {
+      "id": "cancel",
+      "text": "This synthetic response will be interrupted. No later segment should reach the speaker after cancellation.",
+      "expected_normalized_text": "This synthetic response will be interrupted. No later segment should reach the speaker after cancellation.",
+      "locale": "en-IN",
+      "pronunciation_targets": ["interruption cutoff"],
+      "provider_support": {"azure": "Existing SDK stop + response ownership", "openai": "Owned HTTP stream closure"},
+      "scoring_notes": "Cancel immediately after first delivered PCM; not a naturalness clip. Physical stop needs manual confirmation.",
+      "cancel_after_first_pcm": true
+    }
+  ]
+}

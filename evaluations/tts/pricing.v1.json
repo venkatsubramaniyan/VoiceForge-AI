@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "assumptions_as_of": "2026-11-10",
+  "currency": "USD",
+  "rates": {
+    "azure": {
+      "model": "neural-voice-confirm-your-region-tier",
+      "unit": "million_characters",
+      "price_per_unit": null,
+      "source": "https://azure.microsoft.com/en-us/pricing/details/speech/",
+      "notes": "BLOCKED: enter dated applicable region/tier/contract rate. Free grants, SSML counting, taxes, discounts and retries are not inferred."
+    },
+    "openai": {
+      "model": "gpt-4o-mini-tts",
+      "unit": "audio_minute_estimate",
+      "price_per_unit": null,
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "published_text_input_usd_per_million_tokens": 0.6,
+      "published_audio_output_usd_per_million_tokens": 12,
+      "model_source": "https://developers.openai.com/api/docs/models/gpt-4o-mini-tts",
+      "model_catalog_status_observed": "Deprecated",
+      "notes": "Public pricing/model pages checked 2026-11-10. BLOCKED: actual compatible endpoint/model access and billable token usage unknown. No per-minute rate is assumed; enter a dated applicable audio-minute estimate if available. Token-billed invoice cannot be derived from PCM duration. Confirm a supported model/snapshot before live use."
+    }
+  }
+}

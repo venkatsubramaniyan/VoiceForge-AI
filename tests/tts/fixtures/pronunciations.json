@@ -1,0 +1,13 @@
+{
+  "IRDAI": {"spoken": "I R D A I"},
+  "LIC": {"spoken": "L I C"},
+  "FAQ": {"spoken": "F A Q"},
+  "TPA": {"spoken": "T P A"},
+  "cashless": {"spoken": "cashless"},
+  "deductible": {"spoken": "deductible"},
+  "Srinivasan": {"spoken": "Shree nee vaa sun", "ipa": "ʃriːniːvɑːsən"},
+  "Venkatsubramaniyan": {"spoken": "Ven kat soo bra mun i yan"},
+  "Ngawang-Lobsang": {"spoken": "Nga wang Lob sang"},
+  "Namaste": {"spoken": "na mas tay"},
+  "Vanakkam": {"spoken": "va nak kam"}
+}
