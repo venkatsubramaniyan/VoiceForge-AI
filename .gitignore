@@ -53,6 +53,10 @@ evaluations/reports/*.json
 /evaluations/tts/runs/
 
 # Local tooling
+node_modules/
+*.tsbuildinfo
+frontend/test-results/
+frontend/playwright-report/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/

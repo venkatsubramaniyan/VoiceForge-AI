@@ -1,0 +1,44 @@
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #17253d;
+  background: #f1f5f9;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button, textarea, input { font: inherit; }
+button {
+  border: 0;
+  border-radius: .65rem;
+  background: #155eef;
+  color: white;
+  padding: .7rem 1rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+button:disabled { opacity: .48; cursor: not-allowed; }
+button.secondary { background: #e2e8f0; color: #17253d; }
+.shell { max-width: 940px; margin: 0 auto; padding: 2rem 1rem 3rem; }
+header { margin: .5rem 0 1.5rem; }
+h1 { margin: .2rem 0; font-size: clamp(2rem, 5vw, 3rem); }
+h2 { font-size: 1.05rem; margin: 0 0 .75rem; }
+.eyebrow { color: #155eef; font-weight: 750; letter-spacing: .12em; font-size: .75rem; }
+.subtitle, .muted, footer { color: #53627a; }
+.panel { background: white; border: 1px solid #dce4ef; border-radius: 1rem; padding: 1.25rem; margin: 1rem 0; box-shadow: 0 8px 25px #17253d0c; }
+.status { font-weight: 650; }
+.error { color: #a61b1b; background: #fff1f0; padding: .75rem; border-radius: .6rem; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.toggle { display: flex; gap: .45rem; align-items: center; padding: .55rem; }
+.captions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.caption { min-height: 135px; }
+.caption p { font-size: 1.1rem; line-height: 1.6; overflow-wrap: anywhere; }
+form { display: grid; gap: .65rem; }
+textarea { width: 100%; padding: .75rem; border: 1px solid #9aabc0; border-radius: .6rem; resize: vertical; }
+footer { text-align: center; font-size: .875rem; padding: 1rem; }
+@media (max-width: 650px) {
+  .captions { grid-template-columns: 1fr; gap: 0; }
+  .controls button { flex: 1 1 42%; }
+}

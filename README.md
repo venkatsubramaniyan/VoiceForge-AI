@@ -18,7 +18,12 @@ it is not a deployed or production-ready customer service platform.
   ratings exist; transcription-derived intelligibility is **NOT VERIFIED**.
   Second-provider live/cost comparison is **DEFERRED**. This scoped milestone
   does not mean full original-roadmap acceptance.
-- **Next:** Module 12.
+- **Module 12:** Local browser prototype acceptance **COMPLETE**. Manual local
+  browser validation on November 11, 2026 verified Azure Speech transcription,
+  Azure OpenAI responses, Azure TTS playback, interruption and reconnect.
+  Production identity, shared session storage and production readiness remain
+  out of scope; see the Module 12 guide.
+- **Next:** Module 13.
 - **Roadmap:** A 20-module engineering roadmap; later capabilities remain
   planned work, not completed features.
 
@@ -26,9 +31,10 @@ it is not a deployed or production-ready customer service platform.
 
 The diagram distinguishes the default voice entry point from the document
 ingestion path, optional memory/cache components, and the separate Module 10
-guarded workflow. Module 11 streaming is opt-in; legacy complete-response Azure
-speech remains the default. These components are not all wired together as one
-deployed application.
+guarded workflow. Legacy complete-response Azure speech remains the default.
+Module 11 desktop incremental streaming is opt-in; Module 12 is a separate,
+local-only browser path that reuses its streaming TTS components. These
+components are not one deployed application.
 
 ```mermaid
 flowchart LR
@@ -38,6 +44,33 @@ flowchart LR
     Buffer --> LLM["Azure OpenAI response"]
     LLM --> TTS["Default: complete answer then legacy Azure Speech"]
     TTS --> Speaker["Speaker"]
+  end
+
+  subgraph BrowserVoice["Module 12 opt-in local browser voice"]
+    Browser["React browser UI"] --> Capture["Explicit microphone permission"]
+    Capture --> Worklet["AudioWorklet resample / 20 ms frames"]
+    Worklet -->|16 kHz mono PCM| Socket["Versioned FastAPI WebSocket"]
+    Browser -->|typed text fallback| Socket
+    Browser --> Session["Loopback dev session / one-use ticket"]
+    Session --> Socket
+    Socket --> PushSTT["Azure Speech push-stream STT"]
+    PushSTT --> Transcript["Partial and final STT captions"]
+    Socket --> TextFallback["Typed text"]
+    Transcript --> Browser
+    Transcript --> BrowserLLM["Azure OpenAI Responses deltas"]
+    TextFallback --> BrowserLLM
+    BrowserLLM --> BrowserSegment["Module 11 text segmenter"]
+    BrowserSegment --> BrowserTTS["TTSProvider / normalization"]
+    BrowserTTS --> BrowserAzure["Azure Speech adapter"]
+    BrowserTTS --> BrowserOpenAI["OpenAI-compatible adapter"]
+    BrowserAzure --> Queue["Bounded PCM producer queue"]
+    BrowserOpenAI --> Queue
+    Queue --> Socket
+    Socket --> BrowserPlayer["Sequential Web Audio playback"]
+    BrowserPlayer --> Browser
+    Interrupt["Manual interrupt / reconnect"] -.-> Socket
+    Interrupt -.-> BrowserTTS
+    Interrupt -.-> BrowserPlayer
   end
 
   subgraph Streaming["Module 11 opt-in streaming output"]
@@ -268,10 +301,11 @@ See the [Module 10 completion summary](docs/module10-guardrails-complete-summary
 - Provides a versioned synthetic benchmark and local listening/scoring workflow.
   Generated recordings, transcripts and run artifacts stay local and ignored.
 
-**Validation:** the latest full offline regression was **733 passed, 7 skipped,
-5 paid tests deselected**. Earlier evidence includes **731/7/5**, **80 focused
-passed** after the playback fix, and **81 focused passed** after transcription
-verification.
+**Validation:** the previous full regression was **733 passed, 7 skipped,
+5 paid tests deselected**. After adding Module 12, the latest full offline
+regression is **746 passed, 7 skipped, 5 paid tests deselected**. Earlier
+evidence includes **731/7/5**, **80 focused passed** after the playback fix,
+and **81 focused passed** after transcription verification.
 
 Verified Azure live results (`en-IN-PrabhatNeural`, 24 kHz mono int16, incremental
 fixed-script replay, one repetition per sample):
@@ -308,6 +342,40 @@ and [closure report, evidence and correction workflow](docs/module11-closure.md)
 The narrower Azure-primary milestone is recorded here; the closure report retains
 the outstanding transcription acceptance gate.
 
+## Module 12 — Local browser voice prototype
+
+The standalone React/TypeScript browser client connects to a FastAPI WebSocket
+service. It captures explicit-permission microphone audio as 16 kHz mono PCM,
+uses Azure Speech push-stream recognition when configured, and supports typed
+text when speech recognition is unavailable. Azure OpenAI text deltas reuse
+the Module 11 segmenter and selected `TTSProvider`; the browser schedules
+mono/stereo PCM sequentially, shows phrase-level captions, and supports manual
+interruption and bounded reconnect attempts.
+
+Development sessions use one-use signed connection tickets, rotating resume
+tokens, origin checks, loopback-only peer checks, per-session limits and
+single-process in-memory state. This is a local-development identity fixture,
+not Entra ID or production authorization. Automatic barge-in, persistent
+multi-worker sessions, and production deployment remain unimplemented.
+
+**Manual live validation (November 11, 2026):** in a local browser, Azure
+Speech-to-Text transcription, Azure OpenAI response generation, and Azure TTS
+speaker playback were verified. A complete response played without buffer
+overflow; manual interruption and disconnect/reconnect followed by a
+successful response were also verified. This is manual local acceptance, not
+automated live integration coverage or comprehensive physical-device testing.
+
+**Automated offline validation:** the Python suite reported **751 passed, 7
+skipped, 5 live tests deselected**; the realtime subset reported **18 passed**;
+frontend tests reported **7 passed**; the frontend production build passed;
+and mocked Playwright reported **2 passed**. The live Azure tests were
+deselected, and these deterministic checks make no paid Azure calls. They do
+not establish cross-browser compatibility or production readiness. Module 12
+local prototype acceptance is complete; see the [Module 12 guide](docs/module12-realtime-browser-voice.md)
+for scope and remaining limitations.
+
+See the [Module 12 architecture, setup, protocol and acceptance guide](docs/module12-realtime-browser-voice.md).
+
 ## Technology stack
 
 | Area | Technologies used |
@@ -316,6 +384,8 @@ the outstanding transcription acceptance gate.
 | Tests and data validation | `pytest`, Pydantic |
 | Speech input/output | Azure AI Speech SDK, Deepgram SDK, Silero VAD; `sounddevice` PCM playback |
 | Model and speech APIs | Azure OpenAI Responses and OpenAI-compatible Speech via `openai` |
+| Browser real-time transport | FastAPI, Uvicorn, versioned WebSocket and Azure Speech push audio |
+| Browser UI and media | React, TypeScript, Vite, Web Audio API and AudioWorklet |
 | Document processing and search | Docling, Azure Blob Storage, Azure AI Search |
 | Cloud messaging and credentials | Azure Service Bus, Azure Identity |
 | Workflows and checkpoints | LangGraph, SQLite checkpointer |
@@ -353,6 +423,7 @@ src/voiceforge/
   voice_pipeline.py       Default voice application path
   stt/                    Streaming STT adapters and orchestration
   tts/                    Providers, segmentation, normalization, PCM playback
+  realtime/               Module 12 FastAPI/WebSocket protocol and local sessions
   endpointing.py          Voice turn endpointing
   conversation.py         Conversation state and intent/slot helpers
   sessions.py             Session and streaming response handling
@@ -372,8 +443,12 @@ evaluations/
   tts/                    Synthetic TTS benchmark and listening workflow
     runs/                 Local generated/private evidence (ignored)
 tests/                    Unit, integration and regression tests
+  realtime/               Module 12 protocol, authorization and WebSocket tests
   tts/                    Offline TTS suites and explicitly gated live tests
-docs/                     Module 7–8, 10–11 technical notes and evidence
+frontend/                 Standalone React/TypeScript browser voice client
+  src/                    Session UI, protocol, playback and unit tests
+  e2e/                    Mocked Playwright browser workflow
+docs/                     Module 7–8, 10–12 technical notes and evidence
 pyproject.toml
 uv.lock
 .env.example
@@ -415,6 +490,28 @@ access; Azure LLM credentials do not provide it. See
 for voice, locale/date order, pronunciation, SSML, timeout and queue settings.
 New components read root `.env` directly; existing output-mode/LLM environment
 readers can still be affected by pre-existing shell variables.
+
+Module 12 settings belong in the repository-root `.env` file:
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `VOICEFORGE_REALTIME_DEV_AUTH` | `1` | Local-only development session issuance |
+| `VOICEFORGE_REALTIME_ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Exact browser origin allowlist |
+| `VOICEFORGE_REALTIME_TOKEN_LIFETIME_SECONDS` | `60` | One-use WebSocket ticket lifetime |
+| `VOICEFORGE_REALTIME_SESSION_LIFETIME_SECONDS` | `1800` | In-memory session lifetime |
+| `VOICEFORGE_REALTIME_HEARTBEAT_SECONDS` | `20` | WebSocket idle timeout interval |
+| `VOICEFORGE_REALTIME_MESSAGE_MAX_BYTES` | `8192` | Control/audio transport message limit |
+| `VOICEFORGE_REALTIME_AUDIO_QUEUE_CHUNKS` | `32` | Bounded server-side PCM producer queue |
+| `VOICEFORGE_REALTIME_MAX_SESSIONS` | `16` | Per-process session limit |
+| `VOICEFORGE_REALTIME_MAX_SESSION_AUDIO_BYTES` | `28800000` | Per-session browser audio limit |
+| `VOICEFORGE_REALTIME_SIGNING_KEY` | empty | Optional ticket-signing key; not an identity provider |
+
+Development auth must remain `1` for the local prototype; setting it to `0`
+does not enable production authentication. Azure Speech credentials enable
+microphone transcription. Azure OpenAI credentials and a configured Module 11
+TTS provider are needed for spoken responses. See the [Module 12 configuration
+guide](docs/module12-realtime-browser-voice.md#configuration-and-local-startup)
+for the complete security boundary and limitations.
 
 Other modules may require feature-specific variables not present in the base
 template. Consult the corresponding module documentation before running live
@@ -459,6 +556,23 @@ the sound is customer speech or speaker echo. The scripts
 may use live providers, network access, or audio devices and require their
 corresponding local configuration.
 
+Start the backend in the first PowerShell terminal:
+
+```powershell
+uv run uvicorn voiceforge.realtime.app:app --host 127.0.0.1 --port 8000
+```
+
+In a second terminal, start the frontend:
+
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+The browser app proxies its API and WebSocket requests to the loopback backend.
+It is not the default desktop voice application.
+
 ## Automated testing and evaluation
 
 Run all tests or a focused suite (live tests remain opt-in):
@@ -475,7 +589,18 @@ focused Module 11 evaluation check:
 ```powershell
 uv run pytest -q -m "not azure_live and not tts_live"
 uv run pytest tests\tts\test_listening_evaluation.py tests\tts\test_tts_benchmark.py -q
+uv run pytest tests\realtime -q
+Set-Location frontend
+npm run build
+npm test
+npx playwright install chromium
+npm run e2e
 ```
+
+The Playwright workflow mocks service responses; it does not validate Azure
+credentials, hardware, production authentication, or deployed networking. See
+the [Module 12 guide](docs/module12-realtime-browser-voice.md) for status and
+the exact scope of each check.
 
 Inspect the TTS benchmark/listening commands without contacting a provider:
 
@@ -544,6 +669,12 @@ Important limitations:
   its authenticator must be supplied by the host.
 - Module 8 lacks a trusted production authorization/publication resolver and
   is not wired into the voice or memory runtime.
+- The Module 12 browser app uses in-memory single-process development sessions
+  and a fixed local principal. Production identity/session persistence,
+  automatic barge-in, deployment and operational observability are not
+  implemented or verified. Manual live validation covers one local setup only;
+  it does not establish cross-browser compatibility or comprehensive
+  physical-device behavior.
 
 See the [Module 10 completion summary](docs/module10-guardrails-complete-summary.md),
 [Module 7 limitations](docs/module7-memory.md), and
@@ -556,10 +687,13 @@ conversation, ingestion/RAG, memory, caching, workflow, and guardrail
 foundations described above. Module 11 adds Azure-primary streaming TTS and
 minimum live/listening evaluation with the limitations recorded above;
 transcription-derived intelligibility and full original-roadmap acceptance
-remain unverified. **Module 12 is next.** Real-time transport and
-telephony, production identity and human-review operations, broader live-model
-evaluation, observability, MCP integrations, and deployment automation remain
-future engineering work; no completion claim is made for those capabilities.
+remain unverified. Module 12 local browser prototype acceptance is complete
+based on manual live validation and offline tests; production identity and
+shared state remain outside the prototype scope. **This is not a production
+readiness or full-roadmap completion claim.** Telephony,
+production identity and human-review operations, broader live-model evaluation,
+observability, MCP integrations and deployment automation remain future
+engineering work; no completion claim is made for those capabilities.
 
 ## Detailed module documentation
 
@@ -575,6 +709,7 @@ The repository contains standalone design and validation documents for:
 - [Module 10 — Implementation inventory](docs/module10-implementation-inventory.md)
 - [Module 11 — Detailed TTS summary](docs/module11-detailed-summary.md)
 - [Module 11 — Closure evidence and outstanding acceptance](docs/module11-closure.md)
+- [Module 12 — Browser real-time voice design and acceptance status](docs/module12-realtime-browser-voice.md)
 
 Modules 1–6 and 9 are represented by their source, tests, and learning
 experiments linked in this README; the repository does not contain a separate
