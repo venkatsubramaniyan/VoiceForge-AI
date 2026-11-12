@@ -5,7 +5,9 @@ import contextlib
 import ipaddress
 import json
 import logging
+import math
 import time
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -22,6 +24,7 @@ from voiceforge.tts.stream_orchestrator import TTSStreamOrchestrator
 from .auth import AuthorizationError, SessionAuthority, SessionBusyError
 from .azure_push_stt import AzurePushRecognizer
 from .config import ROOT, RealtimeSettings
+from .voice_activity import RmsVoiceActivityGate
 from .protocol import (
     AudioPlayedMessage, AuthMessage, EndMessage, HeartbeatMessage,
     InterruptMessage, TextMessage, decode_audio_frame, encode_audio_frame,
@@ -31,11 +34,21 @@ from .protocol import (
 
 logger = logging.getLogger(__name__)
 _PLAYBACK_WINDOW_SECONDS = 3.0
+_PLAYBACK_ACK_TIMEOUT_SECONDS = 30.0
 _VOICE_INSTRUCTIONS = (
     "You are VoiceForge AI, a friendly Indian e-commerce voice support assistant. "
     "Give concise, natural spoken responses. Do not invent order status, refund "
-    "timelines, company policies, account access or actions."
+    "timelines, company policies, account access or actions. If the conversation "
+    "contains an interrupted_response, its generated_text may not have been heard; "
+    "treat delivered_text as the only approximate record of what was played and "
+    "do not claim the rest was already communicated."
 )
+
+
+async def _cancel_task_and_wait(task: asyncio.Task[Any]) -> None:
+    if not task.done():
+        task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
 
 
 class _PlaybackCredits:
@@ -45,6 +58,10 @@ class _PlaybackCredits:
         self._pending: dict[int, float] = {}
         self._outstanding_seconds = 0.0
         self._closed = False
+        self._segment_texts: dict[int, str] = {}
+        self._segment_frames: dict[int, set[int]] = {}
+        self._completed_segments: set[int] = set()
+        self._acknowledged_frames: set[int] = set()
 
     async def send_frame(
         self,
@@ -54,6 +71,7 @@ class _PlaybackCredits:
         sample_rate_hz: int,
         frame_width: int,
         send: Callable[[], Any],
+        segment_id: int | None = None,
     ) -> None:
         duration = len(pcm) / frame_width / sample_rate_hz
         if duration <= 0 or duration > _PLAYBACK_WINDOW_SECONDS:
@@ -69,6 +87,8 @@ class _PlaybackCredits:
                 raise asyncio.CancelledError
             self._pending[sequence] = duration
             self._outstanding_seconds += duration
+            if segment_id is not None:
+                self._segment_frames.setdefault(segment_id, set()).add(sequence)
 
         try:
             await send()
@@ -76,6 +96,8 @@ class _PlaybackCredits:
             async with self._condition:
                 pending_duration = self._pending.pop(sequence, 0.0)
                 self._outstanding_seconds -= pending_duration
+                if segment_id is not None:
+                    self._segment_frames.get(segment_id, set()).discard(sequence)
                 self._condition.notify_all()
             raise
 
@@ -86,16 +108,47 @@ class _PlaybackCredits:
             duration = self._pending.pop(sequence, None)
             if duration is None:
                 return False
+            self._acknowledged_frames.add(sequence)
             self._outstanding_seconds -= duration
             self._condition.notify_all()
             return True
+
+    def register_segment(self, segment_id: int, text: str) -> None:
+        self._segment_texts[segment_id] = text
+        self._segment_frames.setdefault(segment_id, set())
+
+    def complete_segment(self, segment_id: int) -> None:
+        self._completed_segments.add(segment_id)
+
+    def delivered_text(self) -> str:
+        return "".join(
+            self._segment_texts[segment_id]
+            for segment_id in sorted(self._completed_segments)
+            if self._segment_frames.get(segment_id)
+            and self._segment_frames[segment_id] <= self._acknowledged_frames
+        )
 
     async def close(self) -> None:
         async with self._condition:
             self._closed = True
             self._pending.clear()
             self._outstanding_seconds = 0.0
+            self._segment_frames.clear()
+            self._acknowledged_frames.clear()
             self._condition.notify_all()
+
+    async def wait_until_drained(self, timeout: float) -> bool:
+        async with self._condition:
+            try:
+                await asyncio.wait_for(
+                    self._condition.wait_for(
+                        lambda: self._closed or not self._pending,
+                    ),
+                    timeout=timeout,
+                )
+            except TimeoutError:
+                return False
+            return not self._closed
 
 
 def _is_loopback_request(request: Request) -> bool:
@@ -239,6 +292,17 @@ def create_app(
         recognizer = None
         active_turn_task: asyncio.Task[None] | None = None
         playback_credits: _PlaybackCredits | None = None
+        activity_gate = (
+            RmsVoiceActivityGate(
+                threshold=config.vad_rms_threshold,
+                minimum_speech_frames=max(
+                    1,
+                    math.ceil(config.barge_in_min_speech_ms / config.frame_ms),
+                ),
+            )
+            if config.vad_enabled
+            else None
+        )
         closing = False
         input_sequence = 0
         received_audio_bytes = 0
@@ -268,6 +332,44 @@ def create_app(
             tasks.add(task)
             task.add_done_callback(finish_task)
 
+        async def interrupt_turn(
+            turn_id: str,
+            *,
+            reason: str,
+            candidate_started_at: float | None = None,
+        ) -> bool:
+            async with turn_lock:
+                if session.active_turn != turn_id:
+                    return False
+                session.active_turn = None
+                task = active_turn_task
+                if task is not None:
+                    cancel_started = time.monotonic()
+                    await _cancel_task_and_wait(task)
+                    cancel_wait_ms = (time.monotonic() - cancel_started) * 1000
+                else:
+                    cancel_wait_ms = 0.0
+                await send({
+                    "type": "turn.interrupted",
+                    "turn_id": turn_id,
+                    "reason": reason,
+                })
+                latency_ms = (
+                    (time.monotonic() - candidate_started_at) * 1000
+                    if candidate_started_at is not None
+                    else None
+                )
+                logger.info(
+                    "Realtime response cancelled session_id=%s turn_id=%s "
+                    "reason=%s detection_to_cancel_ms=%s cancel_wait_ms=%.1f",
+                    session.session_id,
+                    turn_id,
+                    reason,
+                    f"{latency_ms:.1f}" if latency_ms is not None else "n/a",
+                    cancel_wait_ms,
+                )
+                return True
+
         async def process_turn(text: str, turn_id: str) -> None:
             nonlocal playback_credits
             credits = _PlaybackCredits(turn_id)
@@ -277,13 +379,18 @@ def create_app(
             await send({"type": "turn.started", "turn_id": turn_id})
             history = session.transcript[-20:]
             prompt = json.dumps(
-                {"conversation": history, "current_user_message": text},
+                {
+                    "conversation": history[:-1],
+                    "current_user_message": text,
+                    "interrupted_response": session.interrupted_response,
+                },
                 ensure_ascii=False,
             )
             client = None
             streamer = None
             generated: list[str] = []
             segment_ids: set[int] = set()
+            active_segment_id: int | None = None
             try:
                 values = dict(dotenv_values(ROOT / ".env", interpolate=False))
                 api_key = values.get("AZURE_OPENAI_API_KEY") or ""
@@ -318,12 +425,20 @@ def create_app(
                     if chunk.sample_width_bytes != 2 or chunk.channel_count not in (1, 2):
                         raise ValueError("Realtime playback supports mono/stereo 16-bit PCM")
                     segment = chunk.segment
+                    if segment is not None:
+                        if (
+                            active_segment_id is not None
+                            and active_segment_id != segment.segment_id
+                        ):
+                            credits.complete_segment(active_segment_id)
+                        active_segment_id = segment.segment_id
                     if segment is not None and segment.segment_id not in segment_ids:
                         segment_ids.add(segment.segment_id)
                         # The segmenter pulls only as far as the current speakable
                         # segment; previously yielded text is available here.
                         caption = "".join(generated)[segment.text_start:segment.text_end]
                         if caption.strip():
+                            credits.register_segment(segment.segment_id, caption)
                             await send({
                                 "type": "ai.caption", "turn_id": turn_id,
                                 "segment_id": segment.segment_id, "text": caption,
@@ -347,6 +462,7 @@ def create_app(
                             payload,
                             sample_rate_hz=chunk.sample_rate_hz,
                             frame_width=frame_width,
+                            segment_id=segment.segment_id if segment is not None else None,
                             send=lambda: send(encode_audio_frame(
                                 output_sequence, payload,
                                 channels=chunk.channel_count,
@@ -354,19 +470,47 @@ def create_app(
                             )),
                         )
                         output_sequence += 1
+                if active_segment_id is not None:
+                    credits.complete_segment(active_segment_id)
                 await send({"type": "audio.end", "turn_id": turn_id})
+                if not await credits.wait_until_drained(_PLAYBACK_ACK_TIMEOUT_SECONDS):
+                    session.interrupted_response = {
+                        "turn_id": turn_id,
+                        "generated_text": "".join(generated).strip(),
+                        "delivered_text": credits.delivered_text(),
+                    }
+                    if session.active_turn == turn_id:
+                        session.active_turn = None
+                    await send({
+                        "type": "turn.interrupted", "turn_id": turn_id,
+                        "reason": "playback_ack_timeout",
+                    })
+                    return
                 assistant = "".join(generated).strip()
                 if assistant and session.active_turn == turn_id:
-                    session.transcript.extend([
-                        {"role": "user", "content": text},
+                    session.transcript.append(
                         {"role": "assistant", "content": assistant},
-                    ])
+                    )
                     session.transcript = session.transcript[-40:]
+                    session.interrupted_response = None
                     await send({
                         "type": "turn.completed", "turn_id": turn_id,
                         "elapsed_seconds": time.monotonic() - started,
                     })
             except asyncio.CancelledError:
+                session.interrupted_response = {
+                    "turn_id": turn_id,
+                    "generated_text": "".join(generated).strip(),
+                    "delivered_text": credits.delivered_text(),
+                }
+                logger.info(
+                    "Realtime response interrupted session_id=%s turn_id=%s "
+                    "generated_chars=%d delivered_chars=%d",
+                    session.session_id,
+                    turn_id,
+                    len(session.interrupted_response["generated_text"]),
+                    len(session.interrupted_response["delivered_text"]),
+                )
                 raise
             except Exception as error:
                 logger.warning(
@@ -380,6 +524,8 @@ def create_app(
                         "message": "The response could not be completed. Try again or use text mode.",
                     })
             finally:
+                if session.active_turn == turn_id:
+                    session.active_turn = None
                 await credits.close()
                 if playback_credits is credits:
                     playback_credits = None
@@ -406,13 +552,13 @@ def create_app(
                 previous_turn = session.active_turn
                 if previous_turn is not None:
                     if active_turn_task is not None:
-                        if not active_turn_task.done():
-                            active_turn_task.cancel()
-                        await asyncio.gather(active_turn_task, return_exceptions=True)
+                        await _cancel_task_and_wait(active_turn_task)
                     session.active_turn = None
                     await send({"type": "turn.interrupted", "turn_id": previous_turn})
                 session.active_turn = turn_id
                 await send({"type": "transcript.final", "turn_id": turn_id, "text": text})
+                session.transcript.append({"role": "user", "content": text})
+                session.transcript = session.transcript[-40:]
                 active_turn_task = asyncio.create_task(process_turn(text, turn_id))
 
         def partial(text: str) -> None:
@@ -422,7 +568,7 @@ def create_app(
             }))
 
         def final(text: str) -> None:
-            turn_id = f"voice-{int(time.time() * 1000)}"
+            turn_id = f"voice-{uuid.uuid4().hex}"
             schedule(accept_user_text(text, turn_id))
 
         def stt_error() -> None:
@@ -437,6 +583,9 @@ def create_app(
                 "sample_rate_hz": config.sample_rate_hz, "channels": 1,
                 "sample_width_bytes": 2, "frame_ms": config.frame_ms,
                 "heartbeat_seconds": config.heartbeat_seconds,
+                "vad_enabled": config.vad_enabled,
+                "vad_rms_threshold": config.vad_rms_threshold,
+                "barge_in_min_speech_ms": config.barge_in_min_speech_ms,
             })
             values = dict(dotenv_values(ROOT / ".env", interpolate=False))
             if values.get("AZURE_SPEECH_KEY") and values.get("AZURE_SPEECH_REGION"):
@@ -509,6 +658,22 @@ def create_app(
                         await send({"type": "error", "code": "session_audio_limit"})
                         break
                     recognizer.write(pcm)
+                    active_turn = session.active_turn
+                    activity = activity_gate.process(pcm) if activity_gate else None
+                    if activity is not None and activity.speech_started:
+                        logger.info(
+                            "Realtime speech activity confirmed session_id=%s "
+                            "turn_id=%s rms=%.4f",
+                            session.session_id,
+                            active_turn or "none",
+                            activity.rms,
+                        )
+                        if active_turn is not None:
+                            await interrupt_turn(
+                                active_turn,
+                                reason="voice_activity",
+                                candidate_started_at=activity.candidate_started_at,
+                            )
                     continue
                 if raw_text is None or len(raw_text.encode("utf-8")) > config.message_max_bytes:
                     await send({"type": "error", "code": "message_too_large"})
@@ -531,13 +696,10 @@ def create_app(
                     else:
                         await accept_user_text(control.text.strip(), control.turn_id)
                 elif isinstance(control, InterruptMessage):
-                    async with turn_lock:
-                        if session.active_turn == control.turn_id:
-                            session.active_turn = None
-                            if active_turn_task is not None:
-                                active_turn_task.cancel()
-                                await asyncio.gather(active_turn_task, return_exceptions=True)
-                            await send({"type": "turn.interrupted", "turn_id": control.turn_id})
+                    await interrupt_turn(
+                        control.turn_id,
+                        reason="manual",
+                    )
                 elif isinstance(control, EndMessage):
                     authority.close(session.session_id)
                     await send({"type": "session.closed"})
@@ -555,30 +717,32 @@ def create_app(
                 await send({"type": "error", "code": "protocol_error"})
         finally:
             closing = True
-            session.connected = False
-            session.active_turn = None
-            pending_tasks = set(tasks)
-            if active_turn_task is not None:
-                pending_tasks.add(active_turn_task)
-            for task in pending_tasks:
-                task.cancel()
-            if pending_tasks:
-                await asyncio.gather(*pending_tasks, return_exceptions=True)
-            if recognizer is not None:
+            try:
+                session.active_turn = None
+                pending_tasks = set(tasks)
+                if active_turn_task is not None:
+                    pending_tasks.add(active_turn_task)
+                for task in pending_tasks:
+                    task.cancel()
+                if pending_tasks:
+                    await asyncio.gather(*pending_tasks, return_exceptions=True)
+                if recognizer is not None:
+                    try:
+                        await asyncio.to_thread(recognizer.stop)
+                    except Exception as error:
+                        logger.warning(
+                            "Browser STT cleanup failed session_id=%s error_type=%s",
+                            session.session_id, type(error).__name__,
+                        )
                 try:
-                    await asyncio.to_thread(recognizer.stop)
+                    await websocket.close()
                 except Exception as error:
-                    logger.warning(
-                        "Browser STT cleanup failed session_id=%s error_type=%s",
+                    logger.debug(
+                        "Realtime socket cleanup ended session_id=%s error_type=%s",
                         session.session_id, type(error).__name__,
                     )
-            try:
-                await websocket.close()
-            except Exception as error:
-                logger.debug(
-                    "Realtime socket cleanup ended session_id=%s error_type=%s",
-                    session.session_id, type(error).__name__,
-                )
+            finally:
+                session.connected = False
 
     return app
 

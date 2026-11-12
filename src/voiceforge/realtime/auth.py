@@ -26,6 +26,7 @@ class VoiceSession:
     expires_at: float
     resume_hash: bytes
     transcript: list[dict[str, str]] = field(default_factory=list)
+    interrupted_response: dict[str, str] | None = None
     active_turn: str | None = None
     connected: bool = False
 

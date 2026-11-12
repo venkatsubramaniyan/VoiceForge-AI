@@ -11,15 +11,19 @@ export class SequentialPcmPlayer {
   private queuedSeconds = 0;
   private readonly maxQueuedSeconds = 8;
   private playbackGeneration = 0;
+  private endedTurn: string | undefined;
   private readonly onUnderrun: () => void;
   private readonly onPlayed: (turnId: string, sequence: number) => void;
+  private readonly onDrained: (turnId: string) => void;
 
   constructor(
     onUnderrun: () => void = () => undefined,
     onPlayed: (turnId: string, sequence: number) => void = () => undefined,
+    onDrained: (turnId: string) => void = () => undefined,
   ) {
     this.onUnderrun = onUnderrun;
     this.onPlayed = onPlayed;
+    this.onDrained = onDrained;
   }
 
   async resume(): Promise<void> {
@@ -82,11 +86,24 @@ export class SequentialPcmPlayer {
       this.queuedSeconds = Math.max(0, this.queuedSeconds - duration);
       this.scheduled = this.scheduled.filter((item) => item !== source);
       if (this.activeTurn === turnId) this.onPlayed(turnId, sequence);
+      this.notifyDrained(turnId);
     };
     source.start(this.nextTime);
     this.nextTime += duration;
     this.queuedSeconds += duration;
     this.scheduled.push(source);
+  }
+
+  end(turnId: string): void {
+    if (this.activeTurn !== turnId) return;
+    this.endedTurn = turnId;
+    this.notifyDrained(turnId);
+  }
+
+  private notifyDrained(turnId: string): void {
+    if (this.endedTurn !== turnId || this.queuedSeconds > 0) return;
+    this.endedTurn = undefined;
+    this.onDrained(turnId);
   }
 
   clear(): void {
@@ -98,6 +115,7 @@ export class SequentialPcmPlayer {
     this.scheduled = [];
     this.nextTime = 0;
     this.queuedSeconds = 0;
+    this.endedTurn = undefined;
     this.activeTurn = undefined;
     this.expectedSequence = 0;
   }
@@ -120,7 +138,12 @@ export async function beginCapture(
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
     });
   } catch (error) {
     throw new Error(error instanceof DOMException && error.name === "NotAllowedError"

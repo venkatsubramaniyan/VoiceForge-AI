@@ -64,6 +64,45 @@ afterEach(() => {
 });
 
 describe("sequential PCM playback", () => {
+  it("reports drained only after end-of-stream and every buffer has completed", async () => {
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    const drained = vi.fn();
+    const player = new SequentialPcmPlayer(undefined, undefined, drained);
+    player.begin("turn-a");
+    for (const sequence of [0, 1]) {
+      await player.push(
+        encodeAudioFrame(sequence, new Uint8Array([0x00, 0x40]).buffer),
+        "turn-a", 24_000,
+      );
+    }
+    player.end("obsolete");
+    expect(drained).not.toHaveBeenCalled();
+    player.end("turn-a");
+    const context = FakeAudioContext.instances[0];
+    context.sources[0].onended?.();
+    expect(drained).not.toHaveBeenCalled();
+    context.sources[1].onended?.();
+    expect(drained).toHaveBeenCalledExactlyOnceWith("turn-a");
+    player.dispose();
+  });
+
+  it("does not report interrupted playback as drained", async () => {
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    const drained = vi.fn();
+    const player = new SequentialPcmPlayer(undefined, undefined, drained);
+    player.begin("turn-a");
+    await player.push(
+      encodeAudioFrame(0, new Uint8Array([0x00, 0x40]).buffer),
+      "turn-a", 24_000,
+    );
+    player.end("turn-a");
+    const source = FakeAudioContext.instances[0].sources[0];
+    player.clear();
+    source.onended?.();
+    expect(drained).not.toHaveBeenCalled();
+    player.dispose();
+  });
+
   it("keeps sequences aligned while muted and supports stereo frames", async () => {
     vi.stubGlobal("AudioContext", FakeAudioContext);
     const player = new SequentialPcmPlayer();

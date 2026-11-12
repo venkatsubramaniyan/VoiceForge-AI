@@ -127,6 +127,51 @@ def test_audio_frames_reach_recognizer_and_session_isolation(monkeypatch):
             assert second_record.transcript == []
 
 
+def test_resume_waits_until_disconnected_socket_cleanup_finishes(monkeypatch):
+    cleanup_started = threading.Event()
+    release_cleanup = threading.Event()
+
+    def delayed_stop(self):
+        cleanup_started.set()
+        if not release_cleanup.wait(timeout=5):
+            raise RuntimeError("Test did not release recognizer cleanup")
+        self.stopped = True
+
+    monkeypatch.setattr(FakeRecognizer, "stop", delayed_stop)
+    app = make_app(monkeypatch)
+    with TestClient(app) as client:
+        session = make_session(client)
+        with client.websocket_connect(
+            "/api/realtime", headers={"origin": "http://localhost:5173"},
+        ) as socket:
+            socket.send_json({
+                "v": 1, "type": "auth", "session_id": session["session_id"],
+                "token": session["connection_token"],
+            })
+            assert socket.receive_json()["type"] == "session.ready"
+            assert socket.receive_json()["status"] == "ready"
+            socket.close()
+            try:
+                assert cleanup_started.wait(timeout=5)
+                assert app.state.authority.get(session["session_id"]).connected
+                busy = client.post(
+                    f"/api/sessions/{session['session_id']}/resume",
+                    headers={"Origin": "http://localhost:5173"},
+                    json={"resume_token": session["resume_token"]},
+                )
+                assert busy.status_code == 409
+            finally:
+                release_cleanup.set()
+            assert socket.receive()["type"] == "websocket.close"
+        resumed = client.post(
+            f"/api/sessions/{session['session_id']}/resume",
+            headers={"Origin": "http://localhost:5173"},
+            json={"resume_token": session["resume_token"]},
+        )
+        assert resumed.status_code == 200
+        assert FakeRecognizer.instances[0].stopped
+
+
 def test_ticket_replay_and_malformed_first_message_are_rejected(monkeypatch):
     app = make_app(monkeypatch)
     with TestClient(app) as client:
@@ -250,12 +295,19 @@ def test_incremental_response_streams_pcm_and_restarts_each_turn_sequence(monkey
                     event = socket.receive()
                     if event.get("bytes") is not None:
                         from voiceforge.realtime.protocol import decode_audio_frame
+                        sequence = len(audio_frames)
                         audio_frames.append(decode_audio_frame(
-                            event["bytes"], expected_sequence=0, max_bytes=8192,
+                            event["bytes"], expected_sequence=sequence, max_bytes=8192,
                         ))
                         continue
                     message = json.loads(event["text"])
                     messages.append(message)
+                    if message.get("type") == "audio.end":
+                        for sequence in range(len(audio_frames)):
+                            socket.send_json({
+                                "v": 1, "type": "audio.played",
+                                "turn_id": turn_id, "sequence": sequence,
+                            })
                     if message.get("type") == "turn.completed":
                         break
                 assert {message["type"] for message in messages} >= {
@@ -267,6 +319,12 @@ def test_incremental_response_streams_pcm_and_restarts_each_turn_sequence(monkey
                     if message["type"] == "transcript.final"
                 )["turn_id"] == turn_id
                 assert audio_frames == [b"\x00\x01" * 320]
+                assert "turn.interrupted" not in {
+                    message["type"] for message in messages
+                }
+                socket.send_json({"v": 1, "type": "heartbeat", "nonce": "completed-barrier"})
+                assert socket.receive_json()["nonce"] == "completed-barrier"
+                assert app.state.authority.get(session["session_id"]).active_turn is None
 
     assert FakeClient.closed == 2
     assert FakeStreamer.closed == 2
@@ -322,6 +380,7 @@ def test_playback_ack_resumes_pcm_and_interrupt_cancels_waiting_send(monkeypatch
         "AZURE_OPENAI_ENDPOINT": "https://example.invalid",
         "AZURE_OPENAI_DEPLOYMENT": "test-deployment",
     })
+    FakeRecognizer.instances = []
     FakeStreamer.closed = 0
     app = app_module.create_app(
         settings=config(),
@@ -390,5 +449,150 @@ def test_playback_ack_resumes_pcm_and_interrupt_cancels_waiting_send(monkeypatch
             for _ in range(17):
                 assert socket.receive().get("bytes") is not None
             socket.close()
+
+    assert FakeStreamer.closed == 2
+
+
+def test_sustained_speech_interrupts_playback_and_preserves_unheard_context(monkeypatch):
+    class FakeClient:
+        async def close(self):
+            pass
+
+    prompts = []
+
+    class FakeTextSource:
+        def __init__(self, *_args):
+            pass
+
+        async def stream(self, prompt):
+            prompts.append(prompt)
+            yield "The response that may not have been heard."
+
+    class FakeStreamer:
+        closed = 0
+
+        def __init__(self, _orchestrator):
+            pass
+
+        async def stream_text(self, deltas):
+            async for delta in deltas:
+                yield AudioChunk(
+                    pcm_data=b"\x00\x01" * (24_000 * 4),
+                    sample_rate_hz=24_000,
+                    channel_count=1,
+                    segment=SegmentAudioMetadata(
+                        response_id="response",
+                        segment_id=0,
+                        text_start=0,
+                        text_end=len(delta),
+                        tts_started_at=1.0,
+                        first_pcm_at=1.1,
+                        sample_offset=0,
+                    ),
+                )
+
+        async def shutdown(self):
+            self.__class__.closed += 1
+
+    import struct
+    import voiceforge.tts.llm_text_source as text_source_module
+    from voiceforge.realtime.protocol import encode_audio_frame
+
+    monkeypatch.setattr(
+        text_source_module, "OpenAIResponseTextSource", FakeTextSource,
+    )
+    monkeypatch.setattr(app_module, "dotenv_values", lambda *_args, **_kwargs: {
+        "AZURE_SPEECH_KEY": "test-key",
+        "AZURE_SPEECH_REGION": "test-region",
+        "AZURE_OPENAI_API_KEY": "test-key",
+        "AZURE_OPENAI_ENDPOINT": "https://example.invalid",
+        "AZURE_OPENAI_DEPLOYMENT": "test-deployment",
+    })
+    FakeRecognizer.instances = []
+    FakeStreamer.closed = 0
+    app = app_module.create_app(
+        settings=config(),
+        recognizer_factory=FakeRecognizer,
+        llm_client_factory=lambda **_kwargs: FakeClient(),
+    )
+    monkeypatch.setattr(app_module, "create_tts_provider", lambda: object())
+    monkeypatch.setattr(app_module, "LLMResponseAudioStreamer", FakeStreamer)
+
+    with TestClient(app) as client:
+        session = make_session(client)
+        with client.websocket_connect(
+            "/api/realtime", headers={"origin": "http://localhost:5173"},
+        ) as socket:
+            socket.send_json({
+                "v": 1, "type": "auth", "session_id": session["session_id"],
+                "token": session["connection_token"],
+            })
+            assert socket.receive_json()["type"] == "session.ready"
+            assert socket.receive_json()["status"] == "ready"
+            socket.send_json({
+                "v": 1, "type": "text.submit",
+                "turn_id": "turn-vad", "text": "synthetic prompt",
+            })
+            while socket.receive_json()["type"] != "audio.start":
+                pass
+
+            for _ in range(17):
+                assert socket.receive().get("bytes") is not None
+            speech_frame = struct.pack("<320h", *([5000] * 320))
+            for sequence in range(15):
+                socket.send_bytes(encode_audio_frame(sequence, speech_frame))
+
+            interrupted = socket.receive_json()
+            assert interrupted["type"] == "turn.interrupted"
+            assert interrupted["turn_id"] == "turn-vad"
+            assert interrupted["reason"] == "voice_activity"
+            assert len(FakeRecognizer.instances[0].audio) == 15
+            record = app.state.authority.get(session["session_id"])
+            assert record.interrupted_response == {
+                "turn_id": "turn-vad",
+                "generated_text": "The response that may not have been heard.",
+                "delivered_text": "",
+            }
+
+            socket.send_json({
+                "v": 1, "type": "text.submit",
+                "turn_id": "turn-after-vad", "text": "Please continue.",
+            })
+            while socket.receive_json()["type"] != "audio.start":
+                pass
+            next_prompt = json.loads(prompts[-1])
+            assert next_prompt["interrupted_response"] == record.interrupted_response
+            socket.send_json({
+                "v": 1, "type": "turn.interrupt",
+                "turn_id": "turn-after-vad",
+            })
+            while True:
+                event = socket.receive()
+                if event.get("text") is not None and json.loads(event["text"])["type"] == "turn.interrupted":
+                    break
+
+        resumed = client.post(
+            f"/api/sessions/{session['session_id']}/resume",
+            headers={"Origin": "http://localhost:5173"},
+            json={"resume_token": session["resume_token"]},
+        )
+        assert resumed.status_code == 200
+        with client.websocket_connect(
+            "/api/realtime", headers={"origin": "http://localhost:5173"},
+        ) as socket:
+            socket.send_json({
+                "v": 1, "type": "auth",
+                "session_id": session["session_id"],
+                "token": resumed.json()["connection_token"],
+            })
+            assert socket.receive_json()["type"] == "session.ready"
+            assert socket.receive_json()["status"] == "ready"
+            record = app.state.authority.get(session["session_id"])
+            assert record.interrupted_response == {
+                "turn_id": "turn-after-vad",
+                "generated_text": "The response that may not have been heard.",
+                "delivered_text": "",
+            }
+            assert [message["role"] for message in record.transcript] == ["user", "user"]
 
     assert FakeStreamer.closed == 2

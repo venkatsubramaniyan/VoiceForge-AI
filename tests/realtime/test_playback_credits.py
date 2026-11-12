@@ -120,3 +120,86 @@ def test_failed_websocket_send_returns_its_reserved_credit():
         await credits.close()
 
     asyncio.run(run())
+
+
+def test_turn_completion_waits_for_all_playback_acknowledgements():
+    async def run():
+        credits = _PlaybackCredits("turn-a")
+        frame = b"\x00\x01" * 240
+
+        async def send():
+            pass
+
+        for sequence in range(2):
+            await credits.send_frame(
+                sequence,
+                frame,
+                sample_rate_hz=24_000,
+                frame_width=2,
+                send=send,
+            )
+
+        drained = asyncio.create_task(credits.wait_until_drained(timeout=1))
+        await asyncio.sleep(0)
+        assert await credits.acknowledge("turn-a", 0)
+        await asyncio.sleep(0)
+        assert not drained.done()
+        assert await credits.acknowledge("turn-a", 1)
+        assert await drained
+        await credits.close()
+
+    asyncio.run(run())
+
+
+def test_playback_acknowledgement_drain_has_a_bounded_timeout():
+    async def run():
+        credits = _PlaybackCredits("turn-a")
+        frame = b"\x00\x01" * 240
+
+        async def send():
+            pass
+
+        await credits.send_frame(
+            0,
+            frame,
+            sample_rate_hz=24_000,
+            frame_width=2,
+            send=send,
+        )
+        assert not await credits.wait_until_drained(timeout=0.001)
+        await credits.close()
+
+    asyncio.run(run())
+
+
+def test_delivered_text_requires_every_frame_of_a_completed_segment():
+    async def run():
+        credits = _PlaybackCredits("turn-a")
+        frame = b"\x00\x01" * 240
+
+        async def send():
+            pass
+
+        credits.register_segment(0, "First segment. ")
+        credits.register_segment(1, "Second segment.")
+        for sequence, segment_id in ((0, 0), (1, 0), (2, 1)):
+            await credits.send_frame(
+                sequence,
+                frame,
+                sample_rate_hz=24_000,
+                frame_width=2,
+                segment_id=segment_id,
+                send=send,
+            )
+        credits.complete_segment(0)
+        credits.complete_segment(1)
+
+        assert await credits.acknowledge("turn-a", 0)
+        assert credits.delivered_text() == ""
+        assert await credits.acknowledge("turn-a", 1)
+        assert credits.delivered_text() == "First segment. "
+        assert await credits.acknowledge("turn-a", 2)
+        assert credits.delivered_text() == "First segment. Second segment."
+        await credits.close()
+
+    asyncio.run(run())

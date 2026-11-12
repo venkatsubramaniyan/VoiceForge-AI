@@ -51,6 +51,7 @@ credentials.json
 # Generated evaluation results
 evaluations/reports/*.json
 /evaluations/tts/runs/
+/evaluations/realtime/results.json
 
 # Local tooling
 node_modules/

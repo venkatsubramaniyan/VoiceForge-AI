@@ -23,7 +23,12 @@ it is not a deployed or production-ready customer service platform.
   Azure OpenAI responses, Azure TTS playback, interruption and reconnect.
   Production identity, shared session storage and production readiness remain
   out of scope; see the Module 12 guide.
-- **Next:** Module 13.
+- **Module 13:** Full-duplex local prototype acceptance **COMPLETE**.
+  User-reported live browser validation passed normal conversation, natural
+  and repeated barge-in, manual reconnect, automatic WebSocket recovery and
+  microphone restoration. General noise/AEC performance and measured
+  end-to-end barge-in latency remain **NOT VERIFIED**; see the Module 13 guide.
+- **Next:** Module 14.
 - **Roadmap:** A 20-module engineering roadmap; later capabilities remain
   planned work, not completed features.
 
@@ -33,8 +38,9 @@ The diagram distinguishes the default voice entry point from the document
 ingestion path, optional memory/cache components, and the separate Module 10
 guarded workflow. Legacy complete-response Azure speech remains the default.
 Module 11 desktop incremental streaming is opt-in; Module 12 is a separate,
-local-only browser path that reuses its streaming TTS components. These
-components are not one deployed application.
+local-only browser path that reuses its streaming TTS components. Module 13
+adds a backend RMS gate to that browser path. These components are not one
+deployed application.
 
 ```mermaid
 flowchart LR
@@ -50,6 +56,7 @@ flowchart LR
     Browser["React browser UI"] --> Capture["Explicit microphone permission"]
     Capture --> Worklet["AudioWorklet resample / 20 ms frames"]
     Worklet -->|16 kHz mono PCM| Socket["Versioned FastAPI WebSocket"]
+    Socket --> Activity["Module 13 RMS speech-activity gate"]
     Browser -->|typed text fallback| Socket
     Browser --> Session["Loopback dev session / one-use ticket"]
     Session --> Socket
@@ -68,9 +75,11 @@ flowchart LR
     Queue --> Socket
     Socket --> BrowserPlayer["Sequential Web Audio playback"]
     BrowserPlayer --> Browser
-    Interrupt["Manual interrupt / reconnect"] -.-> Socket
+    Activity -. "confirmed speech during active response" .-> Interrupt["Cancel matching response turn"]
+    Interrupt -.-> Socket
     Interrupt -.-> BrowserTTS
     Interrupt -.-> BrowserPlayer
+    Manual["Manual interrupt / reconnect"] -.-> Socket
   end
 
   subgraph Streaming["Module 11 opt-in streaming output"]
@@ -124,8 +133,10 @@ not wired into the default voice or memory runtime. Module 10 provides a
 separate guarded workflow factory rather than silently replacing the default
 voice entry point. In streaming mode, one response-level playback session owns
 all segments; cancellation propagates through text generation, synthesis and
-playback. This is not microphone barge-in, and unvalidated guarded/RAG drafts
-are not streamed into this direct-LLM path.
+playback. Module 13 adds a configurable RMS gate to the browser's concurrent
+microphone stream; it is an energy heuristic, not a proof of speaker intent or
+echo-free barge-in. Unvalidated guarded/RAG drafts are not streamed into this
+direct-LLM path.
 
 ## Modules 1–10 — completed implementation
 
@@ -355,8 +366,9 @@ interruption and bounded reconnect attempts.
 Development sessions use one-use signed connection tickets, rotating resume
 tokens, origin checks, loopback-only peer checks, per-session limits and
 single-process in-memory state. This is a local-development identity fixture,
-not Entra ID or production authorization. Automatic barge-in, persistent
-multi-worker sessions, and production deployment remain unimplemented.
+not Entra ID or production authorization. Module 13 adds configurable RMS
+barge-in and interrupted-response context recovery, but persistent multi-worker
+sessions and production deployment remain unimplemented.
 
 **Manual live validation (November 11, 2026):** in a local browser, Azure
 Speech-to-Text transcription, Azure OpenAI response generation, and Azure TTS
@@ -365,7 +377,7 @@ overflow; manual interruption and disconnect/reconnect followed by a
 successful response were also verified. This is manual local acceptance, not
 automated live integration coverage or comprehensive physical-device testing.
 
-**Automated offline validation:** the Python suite reported **751 passed, 7
+**Automated offline validation at the Module 12 acceptance baseline:** the Python suite reported **751 passed, 7
 skipped, 5 live tests deselected**; the realtime subset reported **18 passed**;
 frontend tests reported **7 passed**; the frontend production build passed;
 and mocked Playwright reported **2 passed**. The live Azure tests were
@@ -375,6 +387,59 @@ local prototype acceptance is complete; see the [Module 12 guide](docs/module12-
 for scope and remaining limitations.
 
 See the [Module 12 architecture, setup, protocol and acceptance guide](docs/module12-realtime-browser-voice.md).
+
+## Module 13 — Full-duplex voice and barge-in
+
+The browser can keep capturing while response audio plays. Validated 16 kHz
+mono PCM reaches a configurable backend RMS gate; sustained energy during an
+active response cancels only that matching turn. Cancellation closes the TTS
+stream and playback-credit wait. Normal completion waits for playback
+acknowledgements; the final playback drain after synthesis has a 30-second
+timeout reported as an interruption (not a general producer-stall watchdog).
+The server records generated text separately from fully
+acknowledged segment text and supplies that distinction as context to the next
+response. This recovery is in-memory and session-local. Realtime chat does not
+expose Module 10 ticket or other business actions.
+
+The gate requires 300 ms of above-threshold 20 ms frames by default. Browser
+echo cancellation, noise suppression and automatic gain control are requested,
+but room acoustics can still cause echo-triggered interruption. The RMS gate
+is a prototype heuristic, not Silero VAD and not measured recognition quality.
+
+**Live local acceptance (user-reported, November 12, 2026):** normal voice
+conversation, natural barge-in, repeated interruptions, the latest continuous
+clapping retest, manual disconnect/reconnect with intentional microphone restart,
+automatic WebSocket reconnection, automatic microphone restoration and a voice
+conversation after recovery all **PASSED**. Clapping previously caused an
+interruption; the latest passing retest does not prove general noise rejection.
+
+Automatic recovery used the development-only **Simulate connection drop**
+button while FastAPI remained running. The button follows normal authenticated
+resume, does not force success, and is excluded from production builds.
+Transient failures use five bounded exponential-backoff retries with jitter;
+authorization failures stop retries. Intentional Disconnect stops capture and
+does not opt into microphone auto-restart. **Backend restart recovery is not
+supported:** sessions are in memory. After restart, create a new connection and
+explicitly start the microphone.
+
+**Offline component benchmark:** 100 synthetic runs measured 300 ms of
+minimum media-time onset (assuming regular 20 ms frame arrival), 0.474 ms
+median / 1.010 ms P95 local frame-processing wall time, and 0.014 ms median /
+0.022 ms P95 task-cancel-and-cleanup time. The estimated 301.032 ms backend
+component onset-to-cancel model adds the 300 ms frame window and measured
+processing/cancellation P95 values; it is below the 400 ms component target.
+This sum is not an observed end-to-end P95 distribution. It
+excludes capture, WebSocket/network, STT, acoustic echo, LLM/TTS and speaker
+latency; it is not an end-to-end conversation measurement. Reproduce with
+`uv run python -m evaluations.realtime.benchmark_vad --runs 100`.
+
+Final validation reported **28 realtime backend tests**, **46 frontend tests**
+and **2 mocked Playwright tests passed**, with no failures or skips in those
+focused suites. TypeScript/Vite build and production control-exclusion checks
+passed. The full offline Python suite reported **761 passed, 7 skipped and 5
+live tests deselected**. Explicit scope limitations are recorded in the
+[Module 13 guide](docs/module13-full-duplex-voice.md). These checks make no
+paid live calls.
 
 ## Technology stack
 
@@ -423,7 +488,7 @@ src/voiceforge/
   voice_pipeline.py       Default voice application path
   stt/                    Streaming STT adapters and orchestration
   tts/                    Providers, segmentation, normalization, PCM playback
-  realtime/               Module 12 FastAPI/WebSocket protocol and local sessions
+  realtime/               Module 12–13 WebSocket, sessions and RMS barge-in
   endpointing.py          Voice turn endpointing
   conversation.py         Conversation state and intent/slot helpers
   sessions.py             Session and streaming response handling
@@ -442,8 +507,9 @@ evaluations/
   audio/ datasets/ metrics/ providers/ reports/ runner/
   tts/                    Synthetic TTS benchmark and listening workflow
     runs/                 Local generated/private evidence (ignored)
+  realtime/               Offline synthetic VAD/cancellation component benchmark
 tests/                    Unit, integration and regression tests
-  realtime/               Module 12 protocol, authorization and WebSocket tests
+  realtime/               Module 12–13 protocol, authorization, VAD and WebSocket tests
   tts/                    Offline TTS suites and explicitly gated live tests
 frontend/                 Standalone React/TypeScript browser voice client
   src/                    Session UI, protocol, playback and unit tests
@@ -505,12 +571,16 @@ Module 12 settings belong in the repository-root `.env` file:
 | `VOICEFORGE_REALTIME_MAX_SESSIONS` | `16` | Per-process session limit |
 | `VOICEFORGE_REALTIME_MAX_SESSION_AUDIO_BYTES` | `28800000` | Per-session browser audio limit |
 | `VOICEFORGE_REALTIME_SIGNING_KEY` | empty | Optional ticket-signing key; not an identity provider |
+| `VOICEFORGE_REALTIME_VAD_ENABLED` | `1` | Enable the local RMS speech-activity gate |
+| `VOICEFORGE_REALTIME_VAD_RMS_THRESHOLD` | `0.035` | Normalized PCM RMS threshold |
+| `VOICEFORGE_REALTIME_BARGE_IN_MIN_SPEECH_MS` | `300` | Consecutive speech duration required before interruption |
 
 Development auth must remain `1` for the local prototype; setting it to `0`
 does not enable production authentication. Azure Speech credentials enable
 microphone transcription. Azure OpenAI credentials and a configured Module 11
 TTS provider are needed for spoken responses. See the [Module 12 configuration
 guide](docs/module12-realtime-browser-voice.md#configuration-and-local-startup)
+and the [Module 13 guide](docs/module13-full-duplex-voice.md#configuration)
 for the complete security boundary and limitations.
 
 Other modules may require feature-specific variables not present in the base
@@ -671,10 +741,12 @@ Important limitations:
   is not wired into the voice or memory runtime.
 - The Module 12 browser app uses in-memory single-process development sessions
   and a fixed local principal. Production identity/session persistence,
-  automatic barge-in, deployment and operational observability are not
-  implemented or verified. Manual live validation covers one local setup only;
-  it does not establish cross-browser compatibility or comprehensive
-  physical-device behavior.
+  deployment and operational observability are not implemented or verified.
+- Module 13's RMS barge-in has offline coverage and passed user-reported local
+  browser acceptance, including natural/repeated interruption and automatic
+  recovery. Quantified false-trigger rates, general acoustic/AEC performance,
+  cross-browser compatibility and end-to-end cancellation latency remain
+  unverified. In-memory sessions cannot recover across backend restart.
 
 See the [Module 10 completion summary](docs/module10-guardrails-complete-summary.md),
 [Module 7 limitations](docs/module7-memory.md), and
@@ -689,7 +761,10 @@ minimum live/listening evaluation with the limitations recorded above;
 transcription-derived intelligibility and full original-roadmap acceptance
 remain unverified. Module 12 local browser prototype acceptance is complete
 based on manual live validation and offline tests; production identity and
-shared state remain outside the prototype scope. **This is not a production
+shared state remain outside the prototype scope. Module 13 local full-duplex,
+RMS-gated barge-in and same-process recovery acceptance is complete based on
+offline checks and user-reported live validation; general acoustic performance
+and measured end-to-end latency remain unverified. **This is not a production
 readiness or full-roadmap completion claim.** Telephony,
 production identity and human-review operations, broader live-model evaluation,
 observability, MCP integrations and deployment automation remain future
@@ -710,6 +785,7 @@ The repository contains standalone design and validation documents for:
 - [Module 11 — Detailed TTS summary](docs/module11-detailed-summary.md)
 - [Module 11 — Closure evidence and outstanding acceptance](docs/module11-closure.md)
 - [Module 12 — Browser real-time voice design and acceptance status](docs/module12-realtime-browser-voice.md)
+- [Module 13 — Full-duplex voice, barge-in, recovery and acceptance](docs/module13-full-duplex-voice.md)
 
 Modules 1–6 and 9 are represented by their source, tests, and learning
 experiments linked in this README; the repository does not contain a separate

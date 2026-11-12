@@ -27,6 +27,23 @@ def _flag(values: dict[str, str | None], name: str, default: str = "0") -> bool:
     return value == "1"
 
 
+def _decimal(
+    values: dict[str, str | None],
+    name: str,
+    default: float,
+    low: float,
+    high: float,
+) -> float:
+    raw = values.get(name)
+    try:
+        value = float(raw) if raw else default
+    except ValueError:
+        raise ValueError(f"{name} must be a number from {low} to {high}") from None
+    if not low <= value <= high:
+        raise ValueError(f"{name} must be a number from {low} to {high}")
+    return value
+
+
 @dataclass(frozen=True)
 class RealtimeSettings:
     origins: frozenset[str]
@@ -40,6 +57,9 @@ class RealtimeSettings:
     max_session_audio_bytes: int
     sample_rate_hz: int
     frame_ms: int
+    vad_enabled: bool = True
+    vad_rms_threshold: float = 0.035
+    barge_in_min_speech_ms: int = 300
     issuer: str = "voiceforge-realtime"
     audience: str = "voiceforge-browser"
     signing_key: bytes | None = field(default=None, repr=False)
@@ -71,5 +91,12 @@ class RealtimeSettings:
             max_session_audio_bytes=_integer(values, "VOICEFORGE_REALTIME_MAX_SESSION_AUDIO_BYTES", 48_000 * 60 * 10, 48_000, 48_000 * 60 * 60),
             sample_rate_hz=16_000,
             frame_ms=20,
+            vad_enabled=_flag(values, "VOICEFORGE_REALTIME_VAD_ENABLED", "1"),
+            vad_rms_threshold=_decimal(
+                values, "VOICEFORGE_REALTIME_VAD_RMS_THRESHOLD", 0.035, 0.001, 0.5,
+            ),
+            barge_in_min_speech_ms=_integer(
+                values, "VOICEFORGE_REALTIME_BARGE_IN_MIN_SPEECH_MS", 300, 100, 2000,
+            ),
             signing_key=signing_key_value.encode("utf-8") or None,
         )

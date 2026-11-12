@@ -34,7 +34,7 @@ test("connects, shows speech status and supports text fallback", async ({ page }
     });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Connect" }).click();
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Connected");
   await expect(page.getByText(/Speech recognition is unavailable/)).toBeVisible();
   await page.getByLabel("Your message").fill("Test question");
@@ -95,7 +95,7 @@ test("acknowledges audio only after browser playback completes", async ({ page }
     });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Connect" }).click();
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Connected");
   await page.getByLabel("Your message").fill("Test question");
   await page.getByRole("button", { name: "Send message" }).click();

@@ -28,7 +28,7 @@ describe("browser voice controls", () => {
       constructor(url: string) { super(url); sockets.push(this); }
     });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
-      ok: true, json: async () => ({
+      ok: true, status: 200, text: async () => JSON.stringify({
         session_id: "s".repeat(32), connection_token: "c".repeat(40),
         resume_token: "r".repeat(40),
       }),

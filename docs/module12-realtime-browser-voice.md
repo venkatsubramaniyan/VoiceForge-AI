@@ -8,6 +8,10 @@ voice service. Development sessions are deliberately restricted to loopback
 clients, and the repository does not yet contain a trusted sign-in or identity
 issuer.
 
+Module 13 extends this browser path with sustained-energy barge-in and
+interrupted-response context recovery. See the [Module 13 guide](module13-full-duplex-voice.md)
+for its separate implementation and evaluation status.
+
 The browser can capture microphone PCM, send it over a versioned WebSocket,
 receive Azure Speech partial/final transcripts, submit text as a fallback, and
 play incremental TTS audio. Manual local browser validation on November 11,
@@ -145,8 +149,9 @@ of the provider-side queue, which uses
 
 ## Cancellation, reconnect and playback
 
-- The user can stop microphone capture or explicitly interrupt a response;
-  browser voice activity detection and automatic barge-in are not implemented.
+- The user can stop microphone capture or explicitly interrupt a response.
+  Module 13 adds a backend RMS energy gate for automatic barge-in; it is a
+  prototype heuristic, not production VAD or proof that echo is absent.
 - Interrupting or replacing a turn cancels its server task, TTS stream and
   pending playback-credit wait. Acknowledgements for old, duplicate or
   interrupted turns cannot release credits for the current turn. Each turn has
@@ -182,6 +187,9 @@ variable **names** are:
   `VOICEFORGE_REALTIME_MAX_SESSIONS`,
   `VOICEFORGE_REALTIME_MAX_SESSION_AUDIO_BYTES`, and
   `VOICEFORGE_REALTIME_SIGNING_KEY`.
+- Module 13 barge-in: `VOICEFORGE_REALTIME_VAD_ENABLED`,
+  `VOICEFORGE_REALTIME_VAD_RMS_THRESHOLD`, and
+  `VOICEFORGE_REALTIME_BARGE_IN_MIN_SPEECH_MS`.
 - Browser speech recognition: `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION`.
 - Text generation: `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, and
   `AZURE_OPENAI_DEPLOYMENT`.
@@ -235,7 +243,7 @@ browser binary. It does not validate Azure credentials, Azure Speech audio
 recognition, cloud TTS, speaker hardware, or production authentication. Record
 exact outcomes after running; do not infer live readiness from the offline suite.
 
-Offline validation in this workspace: **751 passed, 7 skipped and 5 live tests
+Offline validation at the Module 12 acceptance baseline: **751 passed, 7 skipped and 5 live tests
 deselected** with `uv run pytest -m "not azure_live and not tts_live"`; **18
 passed** in `tests/realtime`; the frontend production build passed; Vitest
 reported **7 passed**; and mocked Playwright reported **2 passed**. These
@@ -256,7 +264,7 @@ November 11, 2026.
 | Playback backpressure and interruption cleanup | Implemented for one process | Three-second per-turn credit window, playback acknowledgements, stale-ack rejection, interrupted waiter and send-failure cleanup are offline-tested; full live response completed without overflow and manual interruption was verified |
 | Reconnect and provider resource cleanup | Partially verified | Disconnect/reconnect followed by a successful response was manually verified; this is not comprehensive cleanup or device testing |
 | Production authentication and multi-worker state | **BLOCKED** | Trusted identity integration and shared persistent session authority are absent |
-| Automatic barge-in, VAD and echo handling | **NOT IMPLEMENTED** | Manual interruption only |
+| Automatic barge-in | Module 13 local acceptance complete | Offline tests and user-reported natural/repeated barge-in passed; general acoustic/AEC performance and false-trigger rates remain unverified; see Module 13 guide |
 | Cross-browser compatibility and comprehensive physical-device testing | **NOT VERIFIED** | Manual validation covered one local browser/device setup only |
 | Production deployment, observability and operational SLOs | **NOT VERIFIED** | Not part of local prototype acceptance; no production deployment was performed |
 
